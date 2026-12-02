@@ -130,6 +130,7 @@ export const en: Dictionary = {
   patientsPage: {
     title: 'Patients',
     intro: 'Look a patient up by name or phone.',
+    register: 'Register a patient',
     loading: 'Loading the patients…',
     searchLabel: 'Search patients',
     searchHint:
@@ -153,6 +154,58 @@ export const en: Dictionary = {
     pageOf: 'Page {page} of {pages}',
     unavailableTitle: "We couldn't load the patients",
     unavailable: 'The service is not responding right now. Try again in a few minutes.',
+  },
+  newPatientPage: {
+    title: 'Register a patient',
+    intro:
+      'For patients without an online account. Later they can create their own with their email.',
+    loading: 'Loading…',
+    personal: 'Personal details',
+    firstName: 'First name',
+    lastName: 'Last name',
+    birthDate: 'Date of birth',
+    phone: 'Mobile phone',
+    phoneHint: 'Ten digits, for example 55 1234 5678.',
+    reminders: 'Appointment reminders',
+    contactEmail: 'Email for reminders',
+    contactEmailHint: 'Optional. Without an email, they can only get them by WhatsApp.',
+    emailReminders: 'Wants reminders by email',
+    whatsappReminders: 'Wants reminders by WhatsApp',
+    submit: 'Register patient',
+    submitting: 'registering',
+    registered: '{name} is registered.',
+    cancel: 'Cancel',
+    fieldErrors: {
+      firstName: {
+        required: 'Write the first name.',
+        tooShort: 'The first name has at least 2 letters.',
+        tooLong: 'The first name has at most 80 characters.',
+      },
+      lastName: {
+        required: 'Write the last name.',
+        tooShort: 'The last name has at least 2 letters.',
+        tooLong: 'The last name has at most 80 characters.',
+      },
+      birthDate: {
+        required: 'Write the date of birth.',
+        invalid: 'Write a valid date.',
+        future: 'The date of birth cannot be after today.',
+        tooOld: 'Write a date from 1900 on.',
+      },
+      phone: {
+        required: 'Write the mobile phone.',
+        invalid: 'Write a Mexican mobile number with 10 digits.',
+      },
+      contactEmail: {
+        invalid: 'Write a valid email, like name@example.com, or leave it empty.',
+      },
+    },
+    errorTitle: "We couldn't register the patient",
+    errors: {
+      invalidData: 'Check the details and try again.',
+      network: "We couldn't reach the service. Check your connection and try again.",
+      unknown: 'Something went wrong. Try again in a few minutes.',
+    },
   },
   patientPage: {
     title: 'Patient file',

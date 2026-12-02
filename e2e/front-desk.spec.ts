@@ -77,3 +77,36 @@ test("the front desk opens a patient's file, with their appointments", async ({ 
   await page.getByRole('link', { name: 'Volver a pacientes' }).click()
   await expect(page).toHaveURL('/es/front-desk/patients')
 })
+
+test('the front desk registers a patient without an account, and opens their file', async ({
+  page,
+}) => {
+  // A last name of its own: the tests of every browser register patients at once
+  const lastName = `Rivas ${Date.now().toString(36)}`
+  await openPatients(page)
+  await page.getByRole('link', { name: 'Registrar paciente' }).click()
+  await expect(page).toHaveURL('/es/front-desk/patients/new')
+  const submit = page.getByRole('button', { name: 'Registrar paciente' })
+  // Disabled until React hydrates (see NewPatientForm)
+  await expect(submit).toBeEnabled()
+
+  await submit.click()
+  await expect(page.getByLabel(/^Nombre/)).toBeFocused()
+  await expectNoAccessibilityViolations(page)
+
+  await page.getByLabel(/^Nombre/).fill('Tomás')
+  await page.getByLabel(/Apellidos/).fill(lastName)
+  await page.getByLabel(/Fecha de nacimiento/).fill('1980-01-02')
+  await page.getByLabel(/Teléfono celular/).fill('55 1111 2222')
+  await page.getByLabel('Quiere recibir recordatorios por WhatsApp').check()
+  await submit.click()
+
+  await expect(page).toHaveURL(/\/es\/front-desk\/patients\/[0-9a-f-]{36}$/)
+  await expect(
+    page.getByRole('status').filter({ hasText: `Registramos a Tomás ${lastName}.` }),
+  ).toBeVisible()
+  const patient = page.getByRole('region', { name: `Tomás ${lastName}` })
+  await expect(patient).toContainText('No tiene: la registró recepción')
+  await expect(patient).toContainText('WhatsApp')
+  await expect(page.getByText('No tiene citas próximas.')).toBeVisible()
+})

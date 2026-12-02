@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { PatientSearch, PatientSearchFallback } from '@/components/patient-search'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
+import Link from 'next/link'
+import { buttonVariants } from '@/components/ui/button'
 
 export async function generateMetadata(): Promise<Metadata> {
   const { patientsPage } = await getDictionary()
@@ -22,6 +24,13 @@ export default async function PatientsPage({
         <h1 className="text-3xl font-semibold tracking-tight">{patientsPage.title}</h1>
         <p className="text-lg text-muted-foreground">{patientsPage.intro}</p>
       </div>
+      {/* In the static shell: registering does not depend on the search */}
+      <Link
+        href={`/${locale}/front-desk/patients/new`}
+        className={buttonVariants({ className: 'self-start' })}
+      >
+        {patientsPage.register}
+      </Link>
       <Suspense fallback={<PatientSearchFallback label={patientsPage.loading} />}>
         <PatientSearch locale={locale} labels={patientsPage} searchParams={searchParams} />
       </Suspense>

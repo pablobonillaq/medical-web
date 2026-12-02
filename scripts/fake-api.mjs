@@ -333,6 +333,24 @@ const routes = {
     }
   },
 
+  // The front desk registers a patient without an account. Only the main rules of the real API
+  'POST /patients': async (request) => {
+    const user = sessionUser(request)
+    if (!user) return { status: 401, body: { error: 'Authentication required' } }
+    if (!['employee', 'admin'].includes(user.role)) {
+      return { status: 403, body: { error: 'Forbidden' } }
+    }
+    const data = await readJson(request)
+    const valid =
+      [data.firstName, data.lastName].every((name) => String(name ?? '').trim().length >= 2) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(data.birthDate ?? '') &&
+      /^(\+?52)?\d{10}$/.test(String(data.phone ?? '').replace(/[\s()-]/g, ''))
+    if (!valid) return { status: 400, body: { error: 'Validation failed' } }
+    const walkIn = profile({ email: null }, data)
+    profiles.set(walkIn.id, walkIn)
+    return { status: 201, body: { patient: { ...walkIn, hasAccount: false } } }
+  },
+
   // Who opened the record: a few accesses for the fictitious account, none for the patients
   // the tests sign up. The latest first, paginated as in the real API
   'GET /patients/me/access-log': (request) => {

@@ -19,6 +19,9 @@ describe('PatientsPage', () => {
     )
 
     expect(container.querySelector('h1')?.textContent).toBe('Patients')
+    expect(container.querySelector('a[href="/en/front-desk/patients/new"]')?.textContent).toBe(
+      'Register a patient',
+    )
     expect(container.querySelector('[aria-busy="true"]')?.textContent).toBe('Loading the patients…')
   })
 

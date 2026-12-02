@@ -27,6 +27,7 @@ export const handlers = [
   // The front desk's patient search, and one patient's file
   http.get('*/patients', () => HttpResponse.json(testPatientPage)),
   http.get('*/patients/:id', () => HttpResponse.json({ patient: testWalkIn })),
+  http.post('*/api/patients', () => HttpResponse.json({ patient: testWalkIn }, { status: 201 })),
   http.patch('*/api/patients/:id', async ({ request }) =>
     HttpResponse.json({
       patient: {

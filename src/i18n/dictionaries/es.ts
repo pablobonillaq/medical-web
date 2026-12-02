@@ -130,6 +130,7 @@ export const es = {
   patientsPage: {
     title: 'Pacientes',
     intro: 'Busca a un paciente por su nombre o su teléfono.',
+    register: 'Registrar paciente',
     loading: 'Cargando los pacientes…',
     searchLabel: 'Buscar paciente',
     searchHint:
@@ -154,6 +155,58 @@ export const es = {
     pageOf: 'Página {page} de {pages}',
     unavailableTitle: 'No pudimos cargar los pacientes',
     unavailable: 'El servicio no responde en este momento. Intenta de nuevo en unos minutos.',
+  },
+  newPatientPage: {
+    title: 'Registrar paciente',
+    intro:
+      'Para pacientes sin cuenta en línea. Más adelante pueden crear la suya con su propio correo.',
+    loading: 'Cargando…',
+    personal: 'Datos personales',
+    firstName: 'Nombre',
+    lastName: 'Apellidos',
+    birthDate: 'Fecha de nacimiento',
+    phone: 'Teléfono celular',
+    phoneHint: 'Diez dígitos, por ejemplo 55 1234 5678.',
+    reminders: 'Recordatorios de sus citas',
+    contactEmail: 'Correo para recordatorios',
+    contactEmailHint: 'Opcional. Sin correo, solo puede recibirlos por WhatsApp.',
+    emailReminders: 'Quiere recibir recordatorios por correo',
+    whatsappReminders: 'Quiere recibir recordatorios por WhatsApp',
+    submit: 'Registrar paciente',
+    submitting: 'registrando',
+    registered: 'Registramos a {name}.',
+    cancel: 'Cancelar',
+    fieldErrors: {
+      firstName: {
+        required: 'Escribe el nombre.',
+        tooShort: 'El nombre tiene al menos 2 letras.',
+        tooLong: 'El nombre tiene como máximo 80 caracteres.',
+      },
+      lastName: {
+        required: 'Escribe los apellidos.',
+        tooShort: 'Los apellidos tienen al menos 2 letras.',
+        tooLong: 'Los apellidos tienen como máximo 80 caracteres.',
+      },
+      birthDate: {
+        required: 'Escribe la fecha de nacimiento.',
+        invalid: 'Escribe una fecha válida.',
+        future: 'La fecha de nacimiento no puede ser posterior a hoy.',
+        tooOld: 'Escribe una fecha a partir de 1900.',
+      },
+      phone: {
+        required: 'Escribe el teléfono celular.',
+        invalid: 'Escribe un celular de México con 10 dígitos.',
+      },
+      contactEmail: {
+        invalid: 'Escribe un correo válido, como nombre@ejemplo.com, o déjalo vacío.',
+      },
+    },
+    errorTitle: 'No pudimos registrar al paciente',
+    errors: {
+      invalidData: 'Revisa los datos e inténtalo de nuevo.',
+      network: 'No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.',
+      unknown: 'Algo salió mal. Inténtalo de nuevo en unos minutos.',
+    },
   },
   patientPage: {
     title: 'Ficha del paciente',
