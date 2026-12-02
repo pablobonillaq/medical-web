@@ -208,6 +208,16 @@ export const es = {
       unknown: 'Algo salió mal. Inténtalo de nuevo en unos minutos.',
     },
   },
+  bookForPatientPage: {
+    loading: 'Cargando…',
+    forPatient: 'Para {name}.',
+    booked: 'Agendamos la cita.',
+    slotTaken:
+      'Alguien acaba de tomar ese horario, o el paciente ya tiene una cita a esa hora. Elige otro horario.',
+    back: 'Volver a la ficha',
+    unavailableTitle: 'No pudimos cargar al paciente',
+    unavailable: 'El servicio no responde en este momento. Intenta de nuevo en unos minutos.',
+  },
   patientPage: {
     title: 'Ficha del paciente',
     loading: 'Cargando la ficha…',
@@ -221,6 +231,7 @@ export const es = {
     reminders: 'Recordatorios',
     channels: { email: 'Correo', whatsapp: 'WhatsApp' },
     noReminders: 'No quiere recordatorios',
+    book: 'Agendar cita',
     upcoming: 'Próximas citas',
     past: 'Citas anteriores',
     noUpcoming: 'No tiene citas próximas.',

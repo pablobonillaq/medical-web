@@ -19,16 +19,20 @@ type BookingStepsProps = {
   labels: Dictionary['bookingPage']
   // ?service=, ?doctor= and ?date=: what the patient chose in the earlier steps
   searchParams: Promise<Record<string, string | string[] | undefined>>
+  // The front desk books for this patient. Without it, the signed-in patient books for themselves
+  patientId?: string
 }
 
 const stepHeading = 'text-xl font-semibold tracking-tight'
 
 // Booking, one step at a time: the service, then the doctor and the date, then the time. Each
 // step is a GET form, so the choices live in the URL: the steps work without JavaScript, and
-// going back in the browser goes back one step. It reads the session, so the page puts it
-// behind <Suspense>
-export async function BookingSteps({ locale, labels, searchParams }: BookingStepsProps) {
-  await requireSession({ path: '/appointments/new', roles: ['patient'] })
+// going back in the browser goes back one step. Patients book for themselves; the front desk,
+// for a patient, from their file. It reads the session, so the page puts it behind <Suspense>
+export async function BookingSteps({ locale, labels, searchParams, patientId }: BookingStepsProps) {
+  // Where the steps live, and who may use them
+  const path = patientId ? `/front-desk/patients/${patientId}/book` : '/appointments/new'
+  await requireSession({ path, roles: [patientId ? 'employee' : 'patient'] })
   const [query, services, doctors] = await Promise.all([searchParams, getServices(), getDoctors()])
 
   if (!services || !doctors) {
@@ -53,7 +57,7 @@ export async function BookingSteps({ locale, labels, searchParams }: BookingStep
 
   const today = clinicDate(new Date())
   const lastDay = addDays(today, MAX_DAYS_AHEAD)
-  const action = `/${locale}/appointments/new`
+  const action = `/${locale}${path}`
   const catalogLang = locale === CATALOG_LANGUAGE ? undefined : CATALOG_LANGUAGE
   // A date without time, written in the language of the page: "jueves, 26 de noviembre de 2026"
   const longDate = (day: string) => calendarDate(day, locale)
@@ -71,6 +75,7 @@ export async function BookingSteps({ locale, labels, searchParams }: BookingStep
       date,
       lastDay: longDate(lastDay),
       longDate,
+      patientId,
     }))
 
   return (
@@ -174,6 +179,7 @@ type TimeStepOptions = {
   date: string
   lastDay: string
   longDate: (day: string) => string
+  patientId?: string
 }
 
 // The content of the last step: the free times of the doctor on the date, or why there are
@@ -186,6 +192,7 @@ async function timeStep({
   date,
   lastDay,
   longDate,
+  patientId,
 }: TimeStepOptions) {
   let availability
   try {
@@ -215,6 +222,7 @@ async function timeStep({
       labels={labels}
       doctorId={doctorId}
       serviceId={serviceId}
+      patientId={patientId}
       legend={labels.timeLabel.replace('{date}', longDate(availability.date))}
       slots={availability.slots.map(({ startsAt }) => ({
         startsAt,

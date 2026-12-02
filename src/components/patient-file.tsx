@@ -120,6 +120,12 @@ export async function PatientFile({
         <h2 id="patient-upcoming" className={heading}>
           {labels.upcoming}
         </h2>
+        <Link
+          href={`/${locale}/front-desk/patients/${id}/book`}
+          className={buttonVariants({ className: 'self-start' })}
+        >
+          {labels.book}
+        </Link>
         {upcoming.appointments.length === 0 ? (
           <p className="text-muted-foreground">{labels.noUpcoming}</p>
         ) : (

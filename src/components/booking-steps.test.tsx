@@ -195,6 +195,49 @@ describe('BookingSteps', () => {
     })
   })
 
+  it("lets the front desk book for a patient, with the steps in the patient's address", async () => {
+    server.use(
+      http.get('http://localhost:3000/auth/me', () =>
+        HttpResponse.json({ user: testUsers.employee }),
+      ),
+    )
+
+    render(
+      <StoreProvider>
+        <ToastProvider>
+          {await BookingSteps({
+            locale: 'es',
+            labels: es.bookingPage,
+            searchParams: Promise.resolve({ service: ultrasound.id }),
+            patientId: 'patient-1',
+          })}
+        </ToastProvider>
+      </StoreProvider>,
+    )
+
+    for (const form of screen.getAllByRole('button').map((button) => button.closest('form'))) {
+      expect(form).toHaveAttribute('action', '/es/front-desk/patients/patient-1/book')
+    }
+  })
+
+  it('answers 403 to a patient who opens the steps of the front desk', async () => {
+    // forbidden() only works with experimental.authInterrupts, which sets this variable
+    process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS = 'true'
+
+    try {
+      await expect(
+        BookingSteps({
+          locale: 'es',
+          labels: es.bookingPage,
+          searchParams: Promise.resolve({}),
+          patientId: 'patient-1',
+        }),
+      ).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;403' })
+    } finally {
+      delete process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS
+    }
+  })
+
   it('says that the steps are loading, for screen readers too', () => {
     const { container } = render(<BookingStepsFallback label="Cargando…" />)
 

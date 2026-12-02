@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 7 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente); Fase 8 (recepción) en curso: búsqueda, fichas y registro de pacientes listos.
+> **Estado:** en desarrollo. Fases 1 a 7 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente); Fase 8 (recepción) en curso: búsqueda, fichas y registro de pacientes, y agendar por un paciente listos.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, y agendar por un paciente)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -191,7 +191,7 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
-│       ├── front-desk/    # el área de recepción: búsqueda de pacientes (patients/), fichas (patients/[id]/) y registro (patients/new/), solo recepción
+│       ├── front-desk/    # el área de recepción: búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
 │       ├── login/         # página de inicio de sesión
@@ -210,7 +210,8 @@ src/
 │   ├── appointment-list.tsx # citas como tarjetas: fecha y hora, servicio, médico, estado
 │   ├── appointment-details.tsx # una cita del paciente, en la hora de la clínica
 │   ├── appointment-status-badge.tsx # el estado de una cita, en palabras y color
-│   ├── booking-steps.tsx  # agendar paso a paso: servicio, médico y fecha, horario
+│   ├── book-for-patient.tsx # recepción agenda por un paciente, con los mismos pasos
+│   ├── booking-steps.tsx  # agendar paso a paso: servicio, médico y fecha, horario; para pacientes y recepción
 │   ├── inline-script.tsx  # script que corre antes del primer pintado, sin el aviso de React
 │   ├── language-switcher.tsx # enlaces a la misma página en cada idioma
 │   ├── main-nav.tsx       # las secciones públicas del sitio, marcando la actual

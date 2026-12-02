@@ -93,6 +93,10 @@ describe('PatientFile', () => {
     expect(detail('Cuenta en línea')).toHaveTextContent('No tiene: la registró recepción')
     expect(detail('Correo para recordatorios')).toHaveTextContent('No tiene')
     expect(detail('Recordatorios')).toHaveTextContent('No quiere recordatorios')
+    expect(screen.getByRole('link', { name: 'Agendar cita' })).toHaveAttribute(
+      'href',
+      `/es/front-desk/patients/${testWalkIn.id}/book`,
+    )
     expect(screen.getByRole('link', { name: 'Volver a pacientes' })).toHaveAttribute(
       'href',
       '/es/front-desk/patients',
@@ -141,10 +145,9 @@ describe('PatientFile', () => {
 
     expect(asked.map((query) => query.get('patientId'))).toEqual([testWalkIn.id, testWalkIn.id])
     const upcoming = screen.getByRole('region', { name: 'Próximas citas' })
-    expect(within(upcoming).getByRole('heading', { level: 3 })).toHaveTextContent(
-      'jueves, 26 de noviembre de 2026, 9:00',
-    )
-    expect(within(upcoming).queryByRole('link')).not.toBeInTheDocument()
+    const card = within(upcoming).getByRole('heading', { level: 3 })
+    expect(card).toHaveTextContent('jueves, 26 de noviembre de 2026, 9:00')
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
     expect(
       within(screen.getByRole('region', { name: 'Citas anteriores' })).getByRole('listitem'),
     ).toHaveTextContent('Atendida')

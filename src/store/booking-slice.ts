@@ -20,12 +20,14 @@ export type BookingValues = {
   doctorId: string
   serviceId: string
   startsAt: string
+  // Only when the front desk books for a patient; patients always book for themselves
+  patientId?: string
   // Optional: sent only when the patient wrote something
   notes?: string
 }
 
-// A request and its answer: a thunk (see ADR 0003). Patients always book for themselves, so no
-// patientId is sent
+// A request and its answer: a thunk (see ADR 0003). Patients book for themselves, without a
+// patientId; the front desk sends the patient's
 export const bookAppointment = createAsyncThunk<
   Appointment,
   BookingValues,

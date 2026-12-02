@@ -382,7 +382,13 @@ const routes = {
   'POST /appointments': async (request) => {
     const user = sessionUser(request)
     if (!user) return { status: 401, body: { error: 'Authentication required' } }
-    const { doctorId, serviceId, startsAt, notes } = await readJson(request)
+    const { doctorId, serviceId, startsAt, notes, patientId } = await readJson(request)
+    // Patients book for themselves; the front desk, for the patient it names. The profiles of
+    // patients with an account are kept by the id of the account, the others by their own id
+    const [ownerId, owner] = ['employee', 'admin'].includes(user.role)
+      ? ([...profiles.entries()].find(([, candidate]) => candidate.id === patientId) ?? [])
+      : [user.id, profiles.get(user.id)]
+    if (!owner) return { status: 404, body: { error: 'Patient not found' } }
     const date = new Date(Date.parse(startsAt) - CLINIC_OFFSET_HOURS * 3_600_000)
       .toISOString()
       .slice(0, 10)
@@ -409,8 +415,9 @@ const routes = {
     }
     appointments.set(appointment.id, {
       appointment,
-      userId: user.id,
-      patientId: profiles.get(user.id).id,
+      // The account that can see it, if the patient has one
+      userId: owner.email === null ? null : ownerId,
+      patientId: owner.id,
     })
     return { status: 201, body: { appointment } }
   },

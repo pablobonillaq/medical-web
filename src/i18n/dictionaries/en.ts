@@ -207,6 +207,16 @@ export const en: Dictionary = {
       unknown: 'Something went wrong. Try again in a few minutes.',
     },
   },
+  bookForPatientPage: {
+    loading: 'Loading…',
+    forPatient: 'For {name}.',
+    booked: 'The appointment is booked.',
+    slotTaken:
+      'Someone just took that time, or the patient already has an appointment then. Choose another time.',
+    back: 'Back to the file',
+    unavailableTitle: "We couldn't load the patient",
+    unavailable: 'The service is not responding right now. Try again in a few minutes.',
+  },
   patientPage: {
     title: 'Patient file',
     loading: 'Loading the file…',
@@ -220,6 +230,7 @@ export const en: Dictionary = {
     reminders: 'Reminders',
     channels: { email: 'Email', whatsapp: 'WhatsApp' },
     noReminders: 'Does not want reminders',
+    book: 'Book an appointment',
     upcoming: 'Upcoming appointments',
     past: 'Past appointments',
     noUpcoming: 'No upcoming appointments.',

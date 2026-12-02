@@ -18,6 +18,8 @@ type SlotPickerFormProps = {
   labels: Dictionary['bookingPage']
   doctorId: string
   serviceId: string
+  // The front desk books for this patient, and goes back to their file
+  patientId?: string
   // "Horarios disponibles el jueves, 26 de noviembre de 2026"
   legend: string
   slots: SlotOption[]
@@ -29,6 +31,7 @@ export function SlotPickerForm({
   labels,
   doctorId,
   serviceId,
+  patientId,
   legend,
   slots,
 }: SlotPickerFormProps) {
@@ -56,11 +59,22 @@ export function SlotPickerForm({
 
     const notes = String(form.get('notes')).trim()
     const result = await dispatch(
-      bookAppointment({ doctorId, serviceId, startsAt, ...(notes && { notes }) }),
+      bookAppointment({
+        doctorId,
+        serviceId,
+        startsAt,
+        ...(patientId && { patientId }),
+        ...(notes && { notes }),
+      }),
     )
     if (bookAppointment.fulfilled.match(result)) {
       showToast({ title: labels.booked, variant: 'success' })
-      router.push(`/${locale}/appointments/${result.payload.id}`)
+      // The patient sees their appointment; the front desk goes back to the patient's file
+      router.push(
+        patientId
+          ? `/${locale}/front-desk/patients/${patientId}`
+          : `/${locale}/appointments/${result.payload.id}`,
+      )
     } else if (result.payload === 'slotTaken') {
       // The free times changed: read them again
       router.refresh()

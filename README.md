@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 7 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area); Phase 8 (front desk) in progress: patient search, files and registration done.
+> **Status:** in development. Phases 1 to 7 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area); Phase 8 (front desk) in progress: patient search, files, registration and booking for a patient done.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files and registration)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration and booking for a patient)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -191,7 +191,7 @@ src/
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
-│       ├── front-desk/    # the front desk area: patient search (patients/), files (patients/[id]/) and registration (patients/new/), front desk only
+│       ├── front-desk/    # the front desk area: patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
@@ -210,7 +210,8 @@ src/
 │   ├── appointment-list.tsx # appointments as cards: date and time, service, doctor, status
 │   ├── appointment-details.tsx # one appointment of the patient, in the clinic's time
 │   ├── appointment-status-badge.tsx # an appointment's status, in words and color
-│   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time
+│   ├── book-for-patient.tsx # the front desk books for a patient, with the same steps
+│   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
 │   ├── inline-script.tsx  # script that runs before the first paint, without React's warning
 │   ├── language-switcher.tsx # links to the same page in each language
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one

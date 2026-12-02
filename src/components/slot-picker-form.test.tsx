@@ -169,6 +169,40 @@ describe('SlotPickerForm', () => {
     expect(requests).toBe(1)
   })
 
+  it("books for the front desk's patient, and goes back to their file", async () => {
+    const user = userEvent.setup()
+    let sent: Record<string, unknown> = {}
+    server.use(
+      http.post('*/api/appointments', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ appointment: testAppointment }, { status: 201 })
+      }),
+    )
+    render(
+      <StoreProvider>
+        <ToastProvider>
+          <SlotPickerForm
+            locale="es"
+            labels={es.bookingPage}
+            doctorId={testAppointment.doctor.id}
+            serviceId={testAppointment.service.id}
+            patientId="patient-1"
+            legend="Horarios disponibles el jueves, 26 de noviembre de 2026"
+            slots={[{ startsAt: nine.startsAt, label: '9:00' }]}
+          />
+        </ToastProvider>
+      </StoreProvider>,
+    )
+
+    await user.click(screen.getByRole('radio', { name: '9:00' }))
+    await book(user)
+
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith('/es/front-desk/patients/patient-1'),
+    )
+    expect(sent.patientId).toBe('patient-1')
+  })
+
   it('can only be submitted once React runs, and never by GET', () => {
     const container = document.createElement('div')
     container.innerHTML = renderToString(form())
