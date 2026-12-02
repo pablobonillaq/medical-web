@@ -19,12 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and publish Storybook
+  build:
+    name: Build Storybook
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     env:
       NEXT_TELEMETRY_DISABLED: 1
@@ -53,6 +50,17 @@ jobs:
         with:
           path: storybook-static
 
+  # A job of its own, as in GitHub's Pages workflows: it starts once the build job ended, with the
+  # artifact already uploaded and listed
+  deploy:
+    name: Publish Storybook
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
