@@ -43,3 +43,10 @@ export const testDoctors = [
     ],
   },
 ]
+
+// GET /doctors/:id/schedule: Ana Garay sees patients on Monday mornings and Wednesday
+// afternoons, in the clinic's time
+export const testSchedule = [
+  { id: '0190a7b2-5555-7000-8000-000000000001', dayOfWeek: 1, start: '09:00', end: '13:00' },
+  { id: '0190a7b2-5555-7000-8000-000000000002', dayOfWeek: 3, start: '16:00', end: '19:30' },
+]

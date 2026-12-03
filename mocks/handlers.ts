@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw/http'
-import { testDoctors, testServices } from './catalog'
+import { testDoctors, testSchedule, testServices } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
 
@@ -21,6 +21,17 @@ export const handlers = [
   // The Next.js server reads the catalog straight from the API (API_URL), without /api
   http.get('*/services', () => HttpResponse.json({ services: testServices })),
   http.get('*/doctors', () => HttpResponse.json({ doctors: testDoctors })),
+  // A doctor's weekly schedule, read on the server, and the new one the browser sends
+  http.get('*/doctors/:id/schedule', () => HttpResponse.json({ blocks: testSchedule })),
+  http.put('*/api/doctors/:id/schedule', async ({ request }) => {
+    const { blocks } = (await request.json()) as { blocks: object[] }
+    return HttpResponse.json({
+      blocks: blocks.map((block, i) => ({
+        id: `0190a7b2-5555-7000-8000-00000000010${i}`,
+        ...block,
+      })),
+    })
+  }),
   // The signed-in patient's profile, read on the server, and the change the browser sends
   http.get('*/patients/me', () => HttpResponse.json({ patient: testProfile })),
   http.get('*/patients/me/access-log', () => HttpResponse.json(testAccessLog)),

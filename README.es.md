@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción); Fase 9 (área del médico) en curso: su agenda y la asistencia listas.
+> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción); Fase 9 (área del médico) en curso: su agenda, la asistencia y el horario semanal listos.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda de un médico)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda y el horario semanal de un médico)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -184,6 +184,10 @@ src/
 │   └── types.ts           # roles, SessionUser y Session
 ├── catalog/
 │   └── catalog.ts         # los servicios y médicos de la clínica, leídos de la API y en caché para todos
+├── doctors/
+│   ├── schedule.ts        # getMyDoctorId() y getSchedule(): el perfil y la semana del médico con sesión, en el servidor
+│   ├── schedule-rules.ts  # las reglas de la API para una semana: horas en pasos de 5 minutos, el fin después del inicio, sin traslapes
+│   └── types.ts           # ScheduleBlock
 ├── app/                   # rutas (App Router)
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
@@ -191,7 +195,7 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
-│       ├── doctor/        # el área del médico: su agenda (agenda/), solo médicos
+│       ├── doctor/        # el área del médico: su agenda (agenda/) y su horario semanal (schedule/), solo médicos
 │       ├── front-desk/    # el área de recepción: la agenda del día (agenda/), búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
@@ -230,7 +234,9 @@ src/
 │   ├── register-form.tsx  # formulario de registro de pacientes, inicia sesión al crear la cuenta
 │   ├── reschedule-form.tsx # los otros horarios libres y el cambio en sí
 │   ├── reschedule-steps.tsx # nueva fecha y hora para una cita, con el mismo médico y servicio
+│   ├── schedule-editor.tsx # la semana día por día: horarios para cambiar, agregar o quitar, guardados de una vez
 │   ├── doctor-directory.tsx # los médicos en tarjetas, con un filtro por servicio en la URL
+│   ├── doctor-schedule.tsx # la semana del médico con sesión, detrás de requireSession
 │   ├── api-status.tsx     # si el servicio está disponible, en el pie
 │   ├── site-footer.tsx    # pie de cada página
 │   ├── session-expiry-dialog.tsx # avisa antes de que venza la sesión, y cuando venció
@@ -288,6 +294,7 @@ src/
 │   ├── patient-registration-slice.ts # registrar a un paciente, con el thunk registerPatient
 │   ├── profile-slice.ts   # guardar el perfil, con el thunk saveProfile
 │   ├── reschedule-slice.ts # mover una cita, con el thunk rescheduleAppointment
+│   ├── schedule-slice.ts  # guardar el horario semanal de un médico, con el thunk saveSchedule
 │   ├── session-expiry-saga.ts # cuenta regresiva al vencimiento: primero el aviso, luego el fin
 │   ├── session-expiry-slice.ts # cuándo vence la sesión y si el aviso está abierto
 │   ├── session-slice.ts   # quién inició sesión, con los thunks signIn, signUp y signOut

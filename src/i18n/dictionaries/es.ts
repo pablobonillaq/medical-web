@@ -48,6 +48,7 @@ export const es = {
     myAppointments: 'Mis citas',
     agenda: 'Agenda',
     myAgenda: 'Mi agenda',
+    mySchedule: 'Mi horario',
     patients: 'Pacientes',
     signOutFailed: 'No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.',
     roles: {
@@ -128,6 +129,42 @@ export const es = {
     privacyIntro:
       'Puedes ver quién del personal de la clínica abrió o cambió tu expediente médico.',
     accessLog: 'Ver quién consultó mi expediente',
+  },
+  doctorSchedulePage: {
+    title: 'Mi horario',
+    intro:
+      'Los días y las horas en que atiendes cada semana. Los pacientes agendan solo dentro de ellos.',
+    loading: 'Cargando tu horario…',
+    days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
+    noBlocks: 'No atiendes este día.',
+    from: 'Desde',
+    to: 'Hasta',
+    // Read by screen readers after "Desde", "Hasta", "Agregar horario" and "Quitar"
+    which: '{day}, horario {number}',
+    add: 'Agregar horario',
+    addTo: 'el {day}',
+    remove: 'Quitar',
+    removeWhich: 'el horario {number} del {day}',
+    timeZoneNote: 'Horas de la clínica, en la Ciudad de México, en pasos de 5 minutos.',
+    submit: 'Guardar horario',
+    submitting: 'guardando',
+    saved: 'Guardamos tu horario.',
+    fieldErrors: {
+      required: 'Escribe la hora.',
+      step: 'Usa minutos de 5 en 5, como 9:00 o 9:05.',
+      beforeStart: 'Debe terminar después de la hora de inicio.',
+      overlap: 'Empieza antes de que termine otro horario del mismo día.',
+    },
+    errorTitle: 'No pudimos guardar tu horario',
+    errors: {
+      invalidData: 'Revisa los horarios e inténtalo de nuevo.',
+      network: 'No pudimos conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.',
+      unknown: 'Algo salió mal. Inténtalo de nuevo en unos minutos.',
+    },
+    noProfileTitle: 'No encontramos tu perfil de médico',
+    noProfile: 'Tu cuenta no tiene un perfil de médico. Pide a la administración que lo revise.',
+    unavailableTitle: 'No pudimos cargar tu horario',
+    unavailable: 'El servicio no responde en este momento. Intenta de nuevo en unos minutos.',
   },
   doctorAgendaPage: {
     title: 'Mi agenda',

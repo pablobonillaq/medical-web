@@ -298,7 +298,17 @@ const routes = {
   // Public: anyone can see the services and doctors, as in the real API
   'GET /services': () => ({ status: 200, body: { services } }),
 
-  'GET /doctors': () => ({ status: 200, body: { doctors } }),
+  // The staff (doctors included) also get the account of each doctor, as in the real API
+  'GET /doctors': (request) => {
+    const user = sessionUser(request)
+    if (!user || user.role === 'patient') return { status: 200, body: { doctors } }
+    const accountOf = (doctorId) =>
+      [...doctorOfAccount].find(([, id]) => id === doctorId)?.[0] ?? `account-of-${doctorId}`
+    return {
+      status: 200,
+      body: { doctors: doctors.map((doctor) => ({ ...doctor, userId: accountOf(doctor.id) })) },
+    }
+  },
 
   // Only the signed-in patient's own profile
   'GET /patients/me': (request) => {
@@ -506,8 +516,71 @@ const changeable = (request, id) => {
   return { appointment }
 }
 
+// The weekly schedule of each doctor: Monday to Friday, 9:00 to 13:00. In memory only, and the
+// free times don't read it: they keep the same hours, so the other tests don't depend on it
+const schedules = new Map(
+  doctors.map(({ id }) => [
+    id,
+    [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, start: '09:00', end: '13:00' })),
+  ]),
+)
+const withIds = (doctorId, blocks) =>
+  blocks.map((block, index) => ({ id: `${doctorId}-block-${index + 1}`, ...block }))
+
+// The rules of the real API: HH:mm in steps of 5 minutes, the end after the start, no overlap
+// within a day and at most 50 blocks
+const validSchedule = (blocks) => {
+  const time = /^([01]\d|2[0-3]):[0-5][05]$/
+  if (!Array.isArray(blocks) || blocks.length > 50) return false
+  const valid = blocks.every(
+    ({ dayOfWeek, start, end }) =>
+      Number.isInteger(dayOfWeek) &&
+      dayOfWeek >= 1 &&
+      dayOfWeek <= 7 &&
+      time.test(start) &&
+      time.test(end) &&
+      end > start,
+  )
+  if (!valid) return false
+  const sorted = [...blocks].sort(
+    (a, b) => a.dayOfWeek - b.dayOfWeek || a.start.localeCompare(b.start),
+  )
+  return sorted.every(
+    (block, i) =>
+      i === 0 || sorted[i - 1].dayOfWeek !== block.dayOfWeek || sorted[i - 1].end <= block.start,
+  )
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/doctors\/([^/]+)\/schedule$/,
+    // Public, as in the real API: the hours a doctor sees patients
+    handler: (_request, id) => {
+      const blocks = schedules.get(id)
+      if (!blocks) return { status: 404, body: { error: 'Doctor not found' } }
+      return { status: 200, body: { blocks: withIds(id, blocks) } }
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/doctors\/([^/]+)\/schedule$/,
+    // The whole week at once, replaced: by the admin or by the doctor themselves
+    handler: async (request, id) => {
+      const user = sessionUser(request)
+      if (!user) return { status: 401, body: { error: 'Authentication required' } }
+      if (!schedules.has(id)) return { status: 404, body: { error: 'Doctor not found' } }
+      if (user.role !== 'admin' && doctorOfAccount.get(user.id) !== id) {
+        return { status: 403, body: { error: 'Forbidden' } }
+      }
+      const { blocks } = await readJson(request)
+      if (!validSchedule(blocks)) return { status: 400, body: { error: 'Invalid data' } }
+      const week = blocks.map(({ dayOfWeek, start, end }) => ({ dayOfWeek, start, end }))
+      schedules.set(id, week)
+      return { status: 200, body: { blocks: withIds(id, week) } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/patients\/([^/]+)$/,

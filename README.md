@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 8 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk); Phase 9 (doctor area) in progress: the doctor's agenda and attendance done.
+> **Status:** in development. Phases 1 to 8 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk); Phase 9 (doctor area) in progress: the doctor's agenda, attendance and weekly schedule done.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda and weekly schedule)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -184,6 +184,10 @@ src/
 │   └── types.ts           # roles, SessionUser and Session
 ├── catalog/
 │   └── catalog.ts         # the clinic's services and doctors, read from the API and cached for every visitor
+├── doctors/
+│   ├── schedule.ts        # getMyDoctorId() and getSchedule(): the signed-in doctor's profile and week, on the server
+│   ├── schedule-rules.ts  # the API's rules for a week: times in steps of 5 minutes, the end after the start, no overlap
+│   └── types.ts           # ScheduleBlock
 ├── app/                   # routes (App Router)
 │   ├── globals.css        # Tailwind and design tokens (light-dark() colors)
 │   ├── globals.test.ts    # checks the WCAG contrast of every color pair, in both themes
@@ -191,7 +195,7 @@ src/
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
-│       ├── doctor/        # the doctor area: their agenda (agenda/), doctors only
+│       ├── doctor/        # the doctor area: their agenda (agenda/) and weekly schedule (schedule/), doctors only
 │       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
@@ -230,7 +234,9 @@ src/
 │   ├── register-form.tsx  # patient sign-up form, signs in right after creating the account
 │   ├── reschedule-form.tsx # the other free times and the change itself
 │   ├── reschedule-steps.tsx # a new date and time for an appointment, same doctor and service
+│   ├── schedule-editor.tsx # the week a day at a time: hours to change, add or remove, saved at once
 │   ├── doctor-directory.tsx # the doctors as cards, with a filter by service in the URL
+│   ├── doctor-schedule.tsx # the signed-in doctor's week, behind requireSession
 │   ├── api-status.tsx     # whether the service is available, in the footer
 │   ├── site-footer.tsx    # footer of every page
 │   ├── session-expiry-dialog.tsx # warns before the session ends, and says when it ended
@@ -288,6 +294,7 @@ src/
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
 │   ├── profile-slice.ts   # saving the profile, with the saveProfile thunk
 │   ├── reschedule-slice.ts # moving an appointment, with the rescheduleAppointment thunk
+│   ├── schedule-slice.ts  # saving a doctor's weekly schedule, with the saveSchedule thunk
 │   ├── session-expiry-saga.ts # counts down to the end of the session: warning, then end
 │   ├── session-expiry-slice.ts # when the session ends and whether the warning is open
 │   ├── session-slice.ts   # who signed in, with the signIn, signUp and signOut thunks
