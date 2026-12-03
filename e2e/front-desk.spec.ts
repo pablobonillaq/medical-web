@@ -1,11 +1,16 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
 
-// Signs in with the front desk's fictitious account and opens the patients from the header
-const openPatients = async (page: Page) => {
+// Signs in with the front desk's fictitious account
+const signInAsFrontDesk = async (page: Page) => {
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, EMPLOYEE.email, EMPLOYEE.password)
   await expect(page).toHaveURL('/es/account')
+}
+
+// Signs in as the front desk and opens the patients from the header
+const openPatients = async (page: Page) => {
+  await signInAsFrontDesk(page)
   await page.getByRole('banner').getByRole('link', { name: 'Pacientes' }).click()
   await expect(page).toHaveURL('/es/front-desk/patients')
 }
@@ -13,11 +18,12 @@ const openPatients = async (page: Page) => {
 // Days of its own for each browser and repetition, so no test takes another's time with Ana
 // Garay, the doctor nobody books in the patients' tests
 const DAY_OFFSET = { chromium: 50, firefox: 56, webkit: 62, mobile: 68 } as const
-const bookingDay = (testInfo: TestInfo) => {
+const bookingDay = (testInfo: TestInfo, testNumber = 0) => {
   const date = new Date()
   date.setDate(
     date.getDate() +
       DAY_OFFSET[testInfo.project.name as keyof typeof DAY_OFFSET] +
+      3 * testNumber +
       testInfo.repeatEachIndex,
   )
   return date.toLocaleDateString('en-CA')
@@ -157,4 +163,51 @@ test('the front desk books an appointment for a patient, from their file', async
     new Date(`${day}T12:00:00.000Z`),
   )
   await expect(page.getByRole('region', { name: 'Próximas citas' })).toContainText(date)
+})
+
+test("the front desk confirms an appointment from the day's agenda", async ({ page }, testInfo) => {
+  const day = bookingDay(testInfo, 1)
+  const anaGaray = '0190a7b2-2222-7000-8000-000000000001'
+  const generalConsultation = '0190a7b2-1111-7000-8000-000000000001'
+  await signInAsFrontDesk(page)
+  // An appointment for Elena Quiroga that day, booked through the API with the same session:
+  // no other test books for her
+  const {
+    patients: [elena],
+  } = await (await page.request.get('/api/patients?search=quiroga')).json()
+  const {
+    slots: [slot],
+  } = await (
+    await page.request.get(
+      `/api/availability?doctorId=${anaGaray}&serviceId=${generalConsultation}&date=${day}`,
+    )
+  ).json()
+  const booked = await page.request.post('/api/appointments', {
+    data: {
+      doctorId: anaGaray,
+      serviceId: generalConsultation,
+      startsAt: slot.startsAt,
+      patientId: elena.id,
+    },
+  })
+  expect(booked.status()).toBe(201)
+
+  await page.getByRole('banner').getByRole('link', { name: 'Agenda' }).click()
+  await expect(page).toHaveURL('/es/front-desk/agenda')
+  await page.getByLabel('Fecha').fill(day)
+  await page.getByLabel('Médico').selectOption({ label: 'Ana Garay' })
+  await page.getByRole('button', { name: 'Ver agenda' }).click()
+
+  await expect(page).toHaveURL(`/es/front-desk/agenda?date=${day}&doctor=${anaGaray}`)
+  const row = page.getByRole('row').filter({ hasText: 'Elena Quiroga' })
+  await expect(row).toContainText('Agendada')
+  await expectNoAccessibilityViolations(page)
+
+  await row.getByRole('button', { name: 'Confirmar la cita de Elena Quiroga' }).click()
+
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Confirmamos la cita de Elena Quiroga.' }),
+  ).toBeVisible()
+  await expect(row).toContainText('Confirmada')
+  await expect(row.getByRole('button')).toHaveCount(0)
 })

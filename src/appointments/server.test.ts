@@ -8,6 +8,7 @@ import {
   getAvailability,
   getMyAppointments,
   getPatientAppointments,
+  getAgenda,
 } from './server'
 
 // next/headers only works inside a Next.js request: the session cookie is set by hand
@@ -120,5 +121,32 @@ describe('getPatientAppointments', () => {
       pageSize: '10',
       patientId: 'patient-1',
     })
+  })
+})
+
+describe('getAgenda', () => {
+  const asked = async (doctorId?: string) => {
+    let url: URL | undefined
+    server.use(
+      http.get('http://localhost:3000/appointments', ({ request }) => {
+        url = new URL(request.url)
+        return HttpResponse.json({ appointments: [], page: 1, pageSize: 100, total: 0 })
+      }),
+    )
+    await getAgenda({ date: '2026-12-03', doctorId })
+    return Object.fromEntries(url!.searchParams)
+  }
+
+  it("asks for the whole day at the clinic, earliest first, every doctor's", async () => {
+    expect(await asked()).toEqual({
+      from: '2026-12-03T06:00:00.000Z',
+      to: '2026-12-04T06:00:00.000Z',
+      order: 'asc',
+      pageSize: '100',
+    })
+  })
+
+  it("asks for one doctor's day", async () => {
+    expect(await asked('doctor-1')).toMatchObject({ doctorId: 'doctor-1' })
   })
 })

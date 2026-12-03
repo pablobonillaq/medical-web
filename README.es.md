@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 7 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente); Fase 8 (recepción) en curso: búsqueda, fichas y registro de pacientes, y agendar por un paciente listos.
+> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -19,7 +19,7 @@ Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agen
 - [x] Inicio de sesión, registro de pacientes y cierre de sesión; rutas protegidas por rol desde el servidor; aviso antes de que venza la sesión
 - [x] Páginas públicas: inicio, servicios y médicos, leídos de la API y en caché para todos
 - [x] Pacientes: reservar, cancelar, reprogramar y confirmar citas; ver quién abrió su expediente
-- [ ] Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
+- [x] Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
 - [ ] Médicos: agenda, horario semanal y días libres, asistencia
 - [ ] Expediente clínico: antecedentes, notas SOAP con correcciones, archivos
 - [ ] Chat en tiempo real entre pacientes y recepción
@@ -162,15 +162,15 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, y agendar por un paciente)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
 │   └── server.ts          # fetch para Server Components, con la sesión del visitante (sin caché)
 ├── appointments/
 │   ├── format.ts          # la fecha y hora de una cita en la clínica, y fechas de calendario, en cada idioma
-│   ├── rules.ts           # lo que un paciente puede hacer con una cita en este momento
-│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments() y getPatientAppointments(), en el servidor
+│   ├── rules.ts           # lo que un paciente, o recepción, puede hacer con una cita en este momento
+│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() y getAgenda(), en el servidor
 │   └── types.ts           # Appointment, Slot y Availability
 ├── auth/
 │   ├── constants.ts       # el nombre de la cookie de sesión
@@ -191,7 +191,7 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
-│       ├── front-desk/    # el área de recepción: búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
+│       ├── front-desk/    # el área de recepción: la agenda del día (agenda/), búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
 │       ├── login/         # página de inicio de sesión
@@ -203,6 +203,8 @@ src/
 │       └── page.tsx       # página de inicio
 ├── components/
 │   ├── access-log.tsx     # quién del personal abrió el expediente del paciente, por páginas
+│   ├── agenda-actions.tsx # confirmar una cita, o registrar la asistencia, desde la agenda
+│   ├── agenda-day.tsx     # las citas de un día, de todos los médicos o de uno, en la URL
 │   ├── account-details.tsx # correo y rol de quien inició sesión, detrás de requireSession
 │   ├── account-area.tsx   # la cuenta en el encabezado: quién inició sesión, detrás de <Suspense>
 │   ├── account-menu.tsx   # correo, rol, enlaces a la cuenta y al área de cada rol, y el botón para cerrar sesión
@@ -256,7 +258,7 @@ src/
 │       ├── skip-link.tsx  # "saltar al contenido principal", la primera parada del teclado
 │       └── visually-hidden.tsx # texto solo para lectores de pantalla
 ├── config/
-│   ├── clinic.ts          # la zona horaria de la clínica, el plazo para agendar y su fecha de hoy
+│   ├── clinic.ts          # la zona horaria de la clínica, el plazo para agendar, su fecha de hoy y cuándo empieza un día ahí
 │   ├── env.ts             # variables de entorno validadas con Zod
 │   └── rewrites.ts        # reenvía /api/* a la API de Express
 ├── i18n/
@@ -277,6 +279,7 @@ src/
 │   └── types.ts           # Patient, PatientPage y el registro de accesos
 ├── store/
 │   ├── api-health-saga.ts # revisa la API cada minuto, espera más tras fallas, se pausa en pestañas ocultas
+│   ├── agenda-slice.ts    # los cambios desde la agenda, con el thunk setAppointmentStatus
 │   ├── api-status-slice.ts # si la API responde, con el thunk checkApiHealth
 │   ├── appointment-changes-slice.ts # confirmar y cancelar, con sus thunks
 │   ├── booking-slice.ts   # agendar una cita, con el thunk bookAppointment
@@ -323,7 +326,7 @@ Están escritas en inglés, como el código.
 5. ~~Autenticación: inicio de sesión, registro, cierre de sesión, rutas protegidas por rol, vencimiento de sesión~~ ✅ (la navegación por rol crece con cada área)
 6. ~~Páginas públicas: inicio, servicios y médicos~~ ✅
 7. ~~Área del paciente: perfil, reservas, mis citas, registro de accesos~~ ✅
-8. Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
+8. ~~Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día~~ ✅
 9. Área del médico: agenda, horario y días libres, asistencia
 10. Expediente clínico: antecedentes, notas clínicas, archivos
 11. Chat en tiempo real

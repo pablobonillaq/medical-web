@@ -30,3 +30,23 @@ export function patientActions(
     tooLateToCancel: active && upcoming && hoursLeft < MIN_PATIENT_NOTICE_HOURS,
   }
 }
+
+export type StaffActions = {
+  // A booked appointment that has not started, as when patients confirm
+  canConfirm: boolean
+  // Booked or confirmed and already started: the patient came, or did not
+  canRecordAttendance: boolean
+}
+
+// What the front desk may do with an appointment now, by the API's rules. The staff have no
+// notice to give, and record the outcome once the appointment started
+export function staffActions(
+  { status, startsAt }: Pick<Appointment, 'status' | 'startsAt'>,
+  now: Date,
+): StaffActions {
+  const started = Date.parse(startsAt) <= now.getTime()
+  return {
+    canConfirm: status === 'scheduled' && !started,
+    canRecordAttendance: (status === 'scheduled' || status === 'confirmed') && started,
+  }
+}

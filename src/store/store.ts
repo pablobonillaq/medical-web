@@ -11,6 +11,7 @@ import { bookingSlice } from './booking-slice'
 import { appointmentChangesSlice } from './appointment-changes-slice'
 import { rescheduleSlice } from './reschedule-slice'
 import { patientRegistrationSlice } from './patient-registration-slice'
+import { agendaSlice } from './agenda-slice'
 
 // Each slice keeps its state under its own name: state.apiStatus, state.session
 const rootReducer = combineSlices(
@@ -22,6 +23,7 @@ const rootReducer = combineSlices(
   appointmentChangesSlice,
   rescheduleSlice,
   patientRegistrationSlice,
+  agendaSlice,
 )
 
 export type RootState = ReturnType<typeof rootReducer>

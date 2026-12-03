@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 7 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area); Phase 8 (front desk) in progress: patient search, files, registration and booking for a patient done.
+> **Status:** in development. Phases 1 to 8 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk).
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -19,7 +19,7 @@ Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appo
 - [x] Sign in, patient sign-up and sign-out; routes protected by role on the server; a warning before the session ends
 - [x] Public pages: home, services and doctors, read from the API and cached for every visitor
 - [x] Patients: book, cancel, reschedule and confirm appointments; see who opened their record
-- [ ] Front desk: patient search, walk-in patients, booking for a patient, daily agenda
+- [x] Front desk: patient search, walk-in patients, booking for a patient, daily agenda
 - [ ] Doctors: agenda, weekly schedule and time off, attendance
 - [ ] Medical records: history, SOAP notes with amendments, files
 - [ ] Real-time chat between patients and the front desk
@@ -162,15 +162,15 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration and booking for a patient)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
 │   └── server.ts          # fetch for Server Components, with the visitor's session (never cached)
 ├── appointments/
 │   ├── format.ts          # an appointment's date and time at the clinic, and calendar dates, per language
-│   ├── rules.ts           # what a patient may do with an appointment now
-│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments() and getPatientAppointments(), on the server
+│   ├── rules.ts           # what a patient, or the front desk, may do with an appointment now
+│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() and getAgenda(), on the server
 │   └── types.ts           # Appointment, Slot and Availability
 ├── auth/
 │   ├── constants.ts       # the name of the session cookie
@@ -191,7 +191,7 @@ src/
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
-│       ├── front-desk/    # the front desk area: patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
+│       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
@@ -203,6 +203,8 @@ src/
 │       └── page.tsx       # home page
 ├── components/
 │   ├── access-log.tsx     # who of the staff opened the patient's record, page by page
+│   ├── agenda-actions.tsx # confirm an appointment, or record the attendance, from the agenda
+│   ├── agenda-day.tsx     # the appointments of a day, of every doctor or one, in the URL
 │   ├── account-details.tsx # email and role of who is signed in, behind requireSession
 │   ├── account-area.tsx   # the header's account: who is signed in, streamed behind <Suspense>
 │   ├── account-menu.tsx   # email, role, links to the account and the area of each role, and the sign-out button
@@ -256,7 +258,7 @@ src/
 │       ├── skip-link.tsx  # "skip to main content", the first stop of the keyboard
 │       └── visually-hidden.tsx # text only for screen readers
 ├── config/
-│   ├── clinic.ts          # the clinic's time zone and booking window, its date today
+│   ├── clinic.ts          # the clinic's time zone and booking window, its date today and when a day starts there
 │   ├── env.ts             # environment variables validated with Zod
 │   └── rewrites.ts        # forwards /api/* to the Express API
 ├── i18n/
@@ -277,6 +279,7 @@ src/
 │   └── types.ts           # Patient, PatientPage and the access log
 ├── store/
 │   ├── api-health-saga.ts # checks the API every minute, backs off on failures, pauses in hidden tabs
+│   ├── agenda-slice.ts    # changes from the agenda, with the setAppointmentStatus thunk
 │   ├── api-status-slice.ts # whether the API answers, with the checkApiHealth thunk
 │   ├── appointment-changes-slice.ts # confirming and cancelling, with their thunks
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
@@ -321,7 +324,7 @@ vitest.config.mts          # unit tests and the 100% coverage threshold
 5. ~~Authentication: sign in, sign-up, sign-out, protected routes by role, session expiry~~ ✅ (the navigation by role grows with each area)
 6. ~~Public pages: home, services and doctors~~ ✅
 7. ~~Patient area: profile, booking, my appointments, access log~~ ✅
-8. Front desk: patient search, walk-in patients, booking for a patient, daily agenda
+8. ~~Front desk: patient search, walk-in patients, booking for a patient, daily agenda~~ ✅
 9. Doctor area: agenda, schedule and time off, attendance
 10. Medical records: history, clinical notes, files
 11. Real-time chat

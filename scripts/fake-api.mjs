@@ -177,6 +177,9 @@ const profiles = new Map([
   }),
 ])
 
+// Who an appointment is for, as the API sends it with each one
+const patientSummary = ({ id, firstName, lastName, phone }) => ({ id, firstName, lastName, phone })
+
 // Ramón Ortega Salas, registered by the front desk, had a consultation with Ana Garay a month ago
 // and has another in 5 days. Ana Garay sees no one in the booking tests
 const walkIn = [...profiles.values()].find(({ lastName }) => lastName === 'Ortega Salas')
@@ -204,6 +207,7 @@ for (const [days, status] of [
       lastName: doctor.lastName,
       specialty: doctor.specialty,
     },
+    patient: patientSummary(walkIn),
   }
   appointments.set(appointment.id, { appointment, userId: null, patientId: walkIn.id })
 }
@@ -412,6 +416,7 @@ const routes = {
         lastName: doctor.lastName,
         specialty: doctor.specialty,
       },
+      patient: patientSummary(owner),
     }
     appointments.set(appointment.id, {
       appointment,
@@ -435,11 +440,13 @@ const routes = {
     // The staff see anyone's (one patient's with ?patientId=); patients only their own
     const staff = ['employee', 'admin'].includes(user.role)
     const patientId = query.get('patientId')
+    const doctorId = query.get('doctorId')
     const mine = [...appointments.values()]
       .filter((booked) =>
         staff ? !patientId || booked.patientId === patientId : booked.userId === user.id,
       )
       .map(({ appointment }) => appointment)
+      .filter(({ doctor }) => !doctorId || doctor.id === doctorId)
       .filter(({ startsAt }) => (!from || startsAt >= from) && (!to || startsAt < to))
       .sort((a, b) => direction * a.startsAt.localeCompare(b.startsAt))
     return {
@@ -461,12 +468,14 @@ const routes = {
   },
 }
 
-// The patient's own appointment that can still change, or the answer the API would give
+// An appointment that can still change, or the answer the API would give
 const changeable = (request, id) => {
   const user = sessionUser(request)
   if (!user) return { error: { status: 401, body: { error: 'Authentication required' } } }
   const booked = appointments.get(id)
-  if (booked?.userId !== user.id) {
+  // The staff change anyone's appointment; patients, only their own
+  const staff = ['employee', 'admin'].includes(user.role)
+  if (!booked || (!staff && booked.userId !== user.id)) {
     return { error: { status: 404, body: { error: 'Appointment not found' } } }
   }
   const { appointment } = booked
@@ -502,17 +511,29 @@ const routesWithId = [
     method: 'PATCH',
     path: /^\/appointments\/([^/]+)\/status$/,
     // Patients only confirm, before the appointment starts
+    // Confirming, before the appointment starts: patients and the staff. The attendance, once
+    // it started: the staff only
     handler: async (request, id) => {
       const { appointment, error } = changeable(request, id)
       if (error) return error
       const { status } = await readJson(request)
-      if (status !== 'confirmed' || appointment.status !== 'scheduled') {
-        return { status: 409, body: { error: `Cannot change status to ${status}` } }
+      const started = Date.parse(appointment.startsAt) <= Date.now()
+      const staff = ['employee', 'admin'].includes(sessionUser(request).role)
+      if (status === 'confirmed') {
+        if (appointment.status !== 'scheduled') {
+          return { status: 409, body: { error: `Cannot change status to ${status}` } }
+        }
+        if (started) {
+          return { status: 400, body: { error: 'Only upcoming appointments can be confirmed' } }
+        }
+      } else if (staff && ['completed', 'no_show'].includes(status)) {
+        if (!started) {
+          return { status: 400, body: { error: `Can be marked as ${status} once it has started` } }
+        }
+      } else {
+        return { status: 403, body: { error: 'Forbidden' } }
       }
-      if (Date.parse(appointment.startsAt) <= Date.now()) {
-        return { status: 400, body: { error: 'Only upcoming appointments can be confirmed' } }
-      }
-      appointment.status = 'confirmed'
+      appointment.status = status
       return { status: 200, body: { appointment } }
     },
   },

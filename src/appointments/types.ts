@@ -11,6 +11,8 @@ export type Appointment = {
   notes: string | null
   service: { id: string; name: string; durationMinutes: number }
   doctor: { id: string; firstName: string; lastName: string; specialty: string }
+  // Who the appointment is for; the pages for the staff show it
+  patient: { id: string; firstName: string; lastName: string; phone: string }
 }
 
 // One page of GET /appointments

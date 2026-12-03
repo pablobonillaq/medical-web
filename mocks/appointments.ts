@@ -26,4 +26,10 @@ export const testAppointment: Appointment = {
     lastName: 'Ruiz',
     specialty: 'Radiología',
   },
+  patient: {
+    id: '0190a7b2-3333-7000-8000-000000000001',
+    firstName: 'Luz',
+    lastName: 'Méndez',
+    phone: '+525512345678',
+  },
 }

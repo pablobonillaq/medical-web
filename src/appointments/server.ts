@@ -1,5 +1,6 @@
 import { ApiError } from '@/api/client'
 import { serverApiRequest } from '@/api/server'
+import { addDays, clinicDayStart } from '@/config/clinic'
 import type { Appointment, AppointmentPage, Availability } from './types'
 
 type AvailabilityQuery = {
@@ -70,4 +71,24 @@ export async function getPatientAppointments(
   const search = appointmentsQuery(query)
   search.set('patientId', patientId)
   return serverApiRequest<AppointmentPage>(`/appointments?${search}`)
+}
+
+// The appointments of a day at the clinic, earliest first, for the front desk's agenda: every
+// doctor's, or one doctor's. Read on the server with the staff member's session. A clinic does
+// not see 100 patients a day, so one page is enough
+export async function getAgenda({
+  date,
+  doctorId,
+}: {
+  date: string
+  doctorId?: string
+}): Promise<AppointmentPage> {
+  const query = new URLSearchParams({
+    from: clinicDayStart(date),
+    to: clinicDayStart(addDays(date, 1)),
+    order: 'asc',
+    pageSize: '100',
+    ...(doctorId && { doctorId }),
+  })
+  return serverApiRequest<AppointmentPage>(`/appointments?${query}`)
 }
