@@ -18,8 +18,8 @@ type AccountMenuProps = {
 }
 
 // Who is signed in, with which role, links to their account and their area (the profile and
-// appointments of patients; the agenda and the patients of the front desk) and the button to
-// sign out
+// appointments of patients; the agenda and the patients of the front desk; a doctor's agenda)
+// and the button to sign out
 export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
   const dispatch = useAppDispatch()
   const router = useRouter()
@@ -83,6 +83,15 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
             {labels.patients}
           </Link>
         </>
+      )}
+      {/* The doctor's area */}
+      {user.role === 'doctor' && (
+        <Link
+          href={`/${locale}/doctor/agenda`}
+          className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+        >
+          {labels.myAgenda}
+        </Link>
       )}
       <Button
         variant="secondary"

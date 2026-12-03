@@ -47,6 +47,7 @@ export const es = {
     myProfile: 'Mi perfil',
     myAppointments: 'Mis citas',
     agenda: 'Agenda',
+    myAgenda: 'Mi agenda',
     patients: 'Pacientes',
     signOutFailed: 'No pudimos cerrar tu sesión. Revisa tu conexión e inténtalo de nuevo.',
     roles: {
@@ -127,6 +128,12 @@ export const es = {
     privacyIntro:
       'Puedes ver quién del personal de la clínica abrió o cambió tu expediente médico.',
     accessLog: 'Ver quién consultó mi expediente',
+  },
+  doctorAgendaPage: {
+    title: 'Mi agenda',
+    intro:
+      'Tus citas de un día, de la más temprana a la más tarde. Registra la asistencia cuando la cita empiece.',
+    loading: 'Cargando tu agenda…',
   },
   agendaPage: {
     title: 'Agenda del día',

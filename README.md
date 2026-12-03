@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 8 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk).
+> **Status:** in development. Phases 1 to 8 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk); Phase 9 (doctor area) in progress: the doctor's agenda and attendance done.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,14 +162,14 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
 │   └── server.ts          # fetch for Server Components, with the visitor's session (never cached)
 ├── appointments/
 │   ├── format.ts          # an appointment's date and time at the clinic, and calendar dates, per language
-│   ├── rules.ts           # what a patient, or the front desk, may do with an appointment now
+│   ├── rules.ts           # what a patient, the front desk or a doctor may do with an appointment now
 │   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() and getAgenda(), on the server
 │   └── types.ts           # Appointment, Slot and Availability
 ├── auth/
@@ -191,6 +191,7 @@ src/
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
+│       ├── doctor/        # the doctor area: their agenda (agenda/), doctors only
 │       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
@@ -204,7 +205,7 @@ src/
 ├── components/
 │   ├── access-log.tsx     # who of the staff opened the patient's record, page by page
 │   ├── agenda-actions.tsx # confirm an appointment, or record the attendance, from the agenda
-│   ├── agenda-day.tsx     # the appointments of a day, of every doctor or one, in the URL
+│   ├── agenda-day.tsx     # the appointments of a day, in the URL: every doctor's or one's for the front desk, a doctor's own
 │   ├── account-details.tsx # email and role of who is signed in, behind requireSession
 │   ├── account-area.tsx   # the header's account: who is signed in, streamed behind <Suspense>
 │   ├── account-menu.tsx   # email, role, links to the account and the area of each role, and the sign-out button

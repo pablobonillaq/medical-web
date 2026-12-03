@@ -1,7 +1,7 @@
 import Form from 'next/form'
 import Link from 'next/link'
 import { appointmentTime, calendarDate } from '@/appointments/format'
-import { staffActions } from '@/appointments/rules'
+import { doctorActions, staffActions } from '@/appointments/rules'
 import { getAgenda } from '@/appointments/server'
 import type { AppointmentPage } from '@/appointments/types'
 import { requireSession } from '@/auth/guard'
@@ -32,6 +32,8 @@ type AgendaDayProps = {
   statuses: Dictionary['appointmentPage']['statuses']
   // ?date= and ?doctor=
   searchParams: Promise<Record<string, string | string[] | undefined>>
+  // The front desk sees every doctor's agenda; a doctor, their own (the API answers only with it)
+  role?: 'employee' | 'doctor'
 }
 
 // "2026-12-03" when it is a real date: not "2026-13-45", nor "2026-02-31", which Date would move
@@ -42,18 +44,26 @@ const isDate = (value: unknown): value is string => {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
 }
 
-// The front desk's agenda: the appointments of one day at the clinic (today, or the one in the
-// URL), of every doctor or one, earliest first, with what the front desk may do with each.
-// The day and the doctor are a GET form, so they live in the URL. It reads the session and the
-// URL, so the page puts it behind <Suspense>
-export async function AgendaDay({ locale, labels, statuses, searchParams }: AgendaDayProps) {
-  await requireSession({ path: '/front-desk/agenda', roles: ['employee'] })
+// The agenda of one day at the clinic (today, or the one in the URL), earliest first, with what
+// each one may do with every appointment. The front desk sees every doctor's, or one's, and opens
+// the patients' files; a doctor sees their own. The day and the doctor are a GET form, so they
+// live in the URL. It reads the session and the URL, so the page puts it behind <Suspense>
+export async function AgendaDay({
+  locale,
+  labels,
+  statuses,
+  searchParams,
+  role = 'employee',
+}: AgendaDayProps) {
+  const frontDesk = role === 'employee'
+  const area = frontDesk ? '/front-desk/agenda' : '/doctor/agenda'
+  await requireSession({ path: area, roles: [role] })
   const query = await searchParams
   const date = isDate(query.date) ? query.date : clinicDate(new Date())
 
-  // The doctors, from the public catalog (null if it failed): the doctor in the URL counts only
-  // when it is one of them
-  const doctors = await getDoctors()
+  // The front desk chooses among the doctors, from the public catalog (null if it failed): the
+  // doctor in the URL counts only when it is one of them. A doctor has no choice to make
+  const doctors = frontDesk ? await getDoctors() : null
   const doctorId = doctors?.find(({ id }) => id === query.doctor)?.id
 
   let agenda: AppointmentPage
@@ -67,7 +77,8 @@ export async function AgendaDay({ locale, labels, statuses, searchParams }: Agen
     )
   }
 
-  const path = `/${locale}/front-desk/agenda`
+  const path = `/${locale}${area}`
+  const actionsFor = frontDesk ? staffActions : doctorActions
   const dayHref = (day: string) =>
     `${path}?${new URLSearchParams({ date: day, ...(doctorId && { doctor: doctorId }) })}`
   const catalogLang = locale === CATALOG_LANGUAGE ? undefined : CATALOG_LANGUAGE
@@ -144,12 +155,17 @@ export async function AgendaDay({ locale, labels, statuses, searchParams }: Agen
                       {appointmentTime(appointment.startsAt, locale)}
                     </TableHeader>
                     <TableCell>
-                      <Link
-                        href={`/${locale}/front-desk/patients/${patient.id}`}
-                        className="underline underline-offset-4 hover:text-primary"
-                      >
-                        {patientName}
-                      </Link>
+                      {/* The patient's file is the front desk's */}
+                      {frontDesk ? (
+                        <Link
+                          href={`/${locale}/front-desk/patients/${patient.id}`}
+                          className="underline underline-offset-4 hover:text-primary"
+                        >
+                          {patientName}
+                        </Link>
+                      ) : (
+                        patientName
+                      )}
                     </TableCell>
                     <TableCell>
                       <span lang={catalogLang}>{service.name}</span> · {doctor.firstName}{' '}
@@ -162,7 +178,7 @@ export async function AgendaDay({ locale, labels, statuses, searchParams }: Agen
                       <AgendaActions
                         appointmentId={appointment.id}
                         patientName={patientName}
-                        actions={staffActions(appointment, now)}
+                        actions={actionsFor(appointment, now)}
                         labels={labels}
                       />
                     </TableCell>

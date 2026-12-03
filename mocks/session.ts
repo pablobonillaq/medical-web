@@ -12,6 +12,11 @@ export const testUsers = {
     email: 'recepcion@clinica.test',
     role: 'employee',
   },
+  doctor: {
+    id: '3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a',
+    email: 'dra.garay@clinica.test',
+    role: 'doctor',
+  },
 } satisfies Record<string, { id: string; email: string; role: Role }>
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { patientActions, staffActions } from './rules'
+import { doctorActions, patientActions, staffActions } from './rules'
 
 const now = new Date('2026-11-24T18:00:00.000Z')
 const inHours = (hours: number) => new Date(now.getTime() + hours * 3_600_000).toISOString()
@@ -74,6 +74,19 @@ describe('staffActions', () => {
     expect(staffActions({ status, startsAt: inHours(-1) }, now)).toEqual({
       canConfirm: false,
       canRecordAttendance: false,
+    })
+  })
+})
+
+describe('doctorActions', () => {
+  it('lets doctors record the attendance once it started, but never confirm', () => {
+    expect(doctorActions({ status: 'scheduled', startsAt: inHours(1) }, now)).toEqual({
+      canConfirm: false,
+      canRecordAttendance: false,
+    })
+    expect(doctorActions({ status: 'confirmed', startsAt: inHours(-1) }, now)).toEqual({
+      canConfirm: false,
+      canRecordAttendance: true,
     })
   })
 })

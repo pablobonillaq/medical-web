@@ -48,6 +48,7 @@ export const en: Dictionary = {
     myProfile: 'My profile',
     myAppointments: 'My appointments',
     agenda: 'Agenda',
+    myAgenda: 'My agenda',
     patients: 'Patients',
     signOutFailed: "We couldn't sign you out. Check your connection and try again.",
     roles: {
@@ -127,6 +128,12 @@ export const en: Dictionary = {
     privacy: 'Privacy',
     privacyIntro: "You can see who of the clinic's staff opened or changed your medical record.",
     accessLog: 'See who opened my record',
+  },
+  doctorAgendaPage: {
+    title: 'My agenda',
+    intro:
+      'Your appointments of a day, from the earliest to the latest. Record the attendance once each one starts.',
+    loading: 'Loading your agenda…',
   },
   agendaPage: {
     title: "The day's agenda",

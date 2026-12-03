@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción).
+> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción); Fase 9 (área del médico) en curso: su agenda y la asistencia listas.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -162,14 +162,14 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda de un médico)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
 │   └── server.ts          # fetch para Server Components, con la sesión del visitante (sin caché)
 ├── appointments/
 │   ├── format.ts          # la fecha y hora de una cita en la clínica, y fechas de calendario, en cada idioma
-│   ├── rules.ts           # lo que un paciente, o recepción, puede hacer con una cita en este momento
+│   ├── rules.ts           # lo que un paciente, recepción o un médico puede hacer con una cita en este momento
 │   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() y getAgenda(), en el servidor
 │   └── types.ts           # Appointment, Slot y Availability
 ├── auth/
@@ -191,6 +191,7 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
+│       ├── doctor/        # el área del médico: su agenda (agenda/), solo médicos
 │       ├── front-desk/    # el área de recepción: la agenda del día (agenda/), búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
@@ -204,7 +205,7 @@ src/
 ├── components/
 │   ├── access-log.tsx     # quién del personal abrió el expediente del paciente, por páginas
 │   ├── agenda-actions.tsx # confirmar una cita, o registrar la asistencia, desde la agenda
-│   ├── agenda-day.tsx     # las citas de un día, de todos los médicos o de uno, en la URL
+│   ├── agenda-day.tsx     # las citas de un día, en la URL: de todos los médicos o de uno para recepción, las suyas para un médico
 │   ├── account-details.tsx # correo y rol de quien inició sesión, detrás de requireSession
 │   ├── account-area.tsx   # la cuenta en el encabezado: quién inició sesión, detrás de <Suspense>
 │   ├── account-menu.tsx   # correo, rol, enlaces a la cuenta y al área de cada rol, y el botón para cerrar sesión

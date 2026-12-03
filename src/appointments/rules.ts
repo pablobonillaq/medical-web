@@ -50,3 +50,12 @@ export function staffActions(
     canRecordAttendance: (status === 'scheduled' || status === 'confirmed') && started,
   }
 }
+
+// What a doctor may do with one of their appointments now: only record the attendance, once it
+// started. Confirming is for the patient and the front desk
+export function doctorActions(
+  appointment: Pick<Appointment, 'status' | 'startsAt'>,
+  now: Date,
+): StaffActions {
+  return { ...staffActions(appointment, now), canConfirm: false }
+}

@@ -20,6 +20,15 @@ const employee = {
   role: 'employee',
 }
 
+// Ana Garay's account: a doctor sees and changes her own appointments only
+const doctorUser = {
+  id: '3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a',
+  email: 'dra.garay@clinica.test',
+  role: 'doctor',
+}
+// The doctor profile of each doctor's account, as the real API links them
+const doctorOfAccount = new Map([[doctorUser.id, '0190a7b2-2222-7000-8000-000000000001']])
+
 const PASSWORD = '12345678'
 
 // The clinic's active services, as GET /services lists them (sorted by name)
@@ -141,6 +150,7 @@ const freeSlots = (doctorId, serviceId, date) => {
 const accounts = new Map([
   [patient.email, { user: patient, password: PASSWORD }],
   [employee.email, { user: employee, password: PASSWORD }],
+  [doctorUser.email, { user: doctorUser, password: PASSWORD }],
 ])
 
 // Each patient's profile, by the id of their account, as GET /patients/me answers it
@@ -437,13 +447,13 @@ const routes = {
     const page = Number(query.get('page') ?? 1)
     const pageSize = Number(query.get('pageSize') ?? 20)
     const direction = query.get('order') === 'desc' ? -1 : 1
-    // The staff see anyone's (one patient's with ?patientId=); patients only their own
+    // The staff see anyone's (one patient's with ?patientId=); doctors and patients, their own
     const staff = ['employee', 'admin'].includes(user.role)
     const patientId = query.get('patientId')
     const doctorId = query.get('doctorId')
     const mine = [...appointments.values()]
       .filter((booked) =>
-        staff ? !patientId || booked.patientId === patientId : booked.userId === user.id,
+        staff ? !patientId || booked.patientId === patientId : owns(user, booked),
       )
       .map(({ appointment }) => appointment)
       .filter(({ doctor }) => !doctorId || doctor.id === doctorId)
@@ -468,14 +478,20 @@ const routes = {
   },
 }
 
+// A doctor's appointments are the ones with them; a patient's, the ones of their account
+const owns = (user, booked) =>
+  user.role === 'doctor'
+    ? booked.appointment.doctor.id === doctorOfAccount.get(user.id)
+    : booked.userId === user.id
+
 // An appointment that can still change, or the answer the API would give
 const changeable = (request, id) => {
   const user = sessionUser(request)
   if (!user) return { error: { status: 401, body: { error: 'Authentication required' } } }
   const booked = appointments.get(id)
-  // The staff change anyone's appointment; patients, only their own
+  // The staff change anyone's appointment; doctors and patients, only their own
   const staff = ['employee', 'admin'].includes(user.role)
-  if (!booked || (!staff && booked.userId !== user.id)) {
+  if (!booked || (!staff && !owns(user, booked))) {
     return { error: { status: 404, body: { error: 'Appointment not found' } } }
   }
   const { appointment } = booked
@@ -512,21 +528,21 @@ const routesWithId = [
     path: /^\/appointments\/([^/]+)\/status$/,
     // Patients only confirm, before the appointment starts
     // Confirming, before the appointment starts: patients and the staff. The attendance, once
-    // it started: the staff only
+    // it started: the staff and the appointment's doctor
     handler: async (request, id) => {
       const { appointment, error } = changeable(request, id)
       if (error) return error
       const { status } = await readJson(request)
       const started = Date.parse(appointment.startsAt) <= Date.now()
-      const staff = ['employee', 'admin'].includes(sessionUser(request).role)
-      if (status === 'confirmed') {
+      const { role } = sessionUser(request)
+      if (status === 'confirmed' && role !== 'doctor') {
         if (appointment.status !== 'scheduled') {
           return { status: 409, body: { error: `Cannot change status to ${status}` } }
         }
         if (started) {
           return { status: 400, body: { error: 'Only upcoming appointments can be confirmed' } }
         }
-      } else if (staff && ['completed', 'no_show'].includes(status)) {
+      } else if (role !== 'patient' && ['completed', 'no_show'].includes(status)) {
         if (!started) {
           return { status: 400, body: { error: `Can be marked as ${status} once it has started` } }
         }

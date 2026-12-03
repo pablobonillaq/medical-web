@@ -75,12 +75,17 @@ const agenda = (appointments: Appointment[]) => {
   return asked
 }
 
-const day = (query: Record<string, string> = {}, locale: 'es' | 'en' = 'es') =>
+const day = (
+  query: Record<string, string> = {},
+  locale: 'es' | 'en' = 'es',
+  role: 'employee' | 'doctor' = 'employee',
+) =>
   AgendaDay({
     locale,
     labels: locale === 'es' ? es.agendaPage : en.agendaPage,
     statuses: (locale === 'es' ? es : en).appointmentPage.statuses,
     searchParams: Promise.resolve(query),
+    role,
   })
 
 const renderDay = async (...args: Parameters<typeof day>) =>
@@ -192,16 +197,32 @@ describe('AgendaDay', () => {
     expect(screen.getByText('No pudimos cargar la agenda')).toBeInTheDocument()
   })
 
-  it('answers 403 to anyone who is not from the front desk', async () => {
-    signedIn(testUsers.patient)
-    // forbidden() only works with experimental.authInterrupts, which sets this variable
-    process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS = 'true'
+  it('shows a doctor their own day: no choice of doctor, no files, only the attendance', async () => {
+    signedIn(testUsers.doctor)
+    const asked = agenda([started, testAppointment])
+    let doctorsAsked = false
+    server.use(
+      http.get('*/doctors', () => {
+        doctorsAsked = true
+        return HttpResponse.json({ doctors: testDoctors })
+      }),
+    )
 
-    try {
-      await expect(day()).rejects.toMatchObject({ digest: 'NEXT_HTTP_ERROR_FALLBACK;403' })
-    } finally {
-      delete process.env.__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS
-    }
+    await renderDay({ doctor: testDoctors[0].id }, 'es', 'doctor')
+
+    expect(asked[0].has('doctorId')).toBe(false)
+    expect(doctorsAsked).toBe(false)
+    expect(screen.queryByLabelText('Médico')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Fecha').closest('form')).toHaveAttribute(
+      'action',
+      '/es/doctor/agenda',
+    )
+    const [, early, later] = screen.getAllByRole('row')
+    expect(within(early).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(early).getByRole('cell', { name: 'Elena Quiroga' })).toBeInTheDocument()
+    expect(within(early).getByRole('button', { name: /^Asistió/ })).toBeInTheDocument()
+    // Not started yet: confirming is for the patient and the front desk
+    expect(within(later).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('sends a visitor without a session to sign in, and back here', async () => {
