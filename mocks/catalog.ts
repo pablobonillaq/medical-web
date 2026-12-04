@@ -50,3 +50,15 @@ export const testSchedule = [
   { id: '0190a7b2-5555-7000-8000-000000000001', dayOfWeek: 1, start: '09:00', end: '13:00' },
   { id: '0190a7b2-5555-7000-8000-000000000002', dayOfWeek: 3, start: '16:00', end: '19:30' },
 ]
+
+// GET /doctors/:id/time-off: Ana Garay's upcoming time off, whole days at the clinic (UTC-6)
+export const testTimeOff = [
+  {
+    id: '0190a7b2-6666-7000-8000-000000000011',
+    doctorId: '0190a7b2-2222-7000-8000-000000000001',
+    startsAt: '2026-12-21T06:00:00.000Z',
+    endsAt: '2026-12-26T06:00:00.000Z',
+    reason: 'Vacaciones',
+    createdAt: '2026-11-20T10:00:00.000Z',
+  },
+]

@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 8 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción); Fase 9 (área del médico) en curso: su agenda, la asistencia y el horario semanal listos.
+> **Estado:** en desarrollo. Fases 1 a 9 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -20,7 +20,7 @@ Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agen
 - [x] Páginas públicas: inicio, servicios y médicos, leídos de la API y en caché para todos
 - [x] Pacientes: reservar, cancelar, reprogramar y confirmar citas; ver quién abrió su expediente
 - [x] Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
-- [ ] Médicos: agenda, horario semanal y días libres, asistencia
+- [x] Médicos: agenda, horario semanal y días libres, asistencia
 - [ ] Expediente clínico: antecedentes, notas SOAP con correcciones, archivos
 - [ ] Chat en tiempo real entre pacientes y recepción
 - [ ] Administración: usuarios, servicios, médicos y registro de auditoría
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda y el horario semanal de un médico)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -187,7 +187,9 @@ src/
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() y getSchedule(): el perfil y la semana del médico con sesión, en el servidor
 │   ├── schedule-rules.ts  # las reglas de la API para una semana: horas en pasos de 5 minutos, el fin después del inicio, sin traslapes
-│   └── types.ts           # ScheduleBlock
+│   ├── time-off.ts        # getTimeOff(): los próximos días libres de un médico, en el servidor
+│   ├── time-off-rules.ts  # las fechas de unos días libres, como días completos en la clínica, y cómo decirlas
+│   └── types.ts           # ScheduleBlock y TimeOff
 ├── app/                   # rutas (App Router)
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
@@ -195,7 +197,7 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
-│       ├── doctor/        # el área del médico: su agenda (agenda/) y su horario semanal (schedule/), solo médicos
+│       ├── doctor/        # el área del médico: su agenda (agenda/), su horario semanal (schedule/) y sus días libres (time-off/), solo médicos
 │       ├── front-desk/    # el área de recepción: la agenda del día (agenda/), búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
@@ -237,6 +239,7 @@ src/
 │   ├── schedule-editor.tsx # la semana día por día: horarios para cambiar, agregar o quitar, guardados de una vez
 │   ├── doctor-directory.tsx # los médicos en tarjetas, con un filtro por servicio en la URL
 │   ├── doctor-schedule.tsx # la semana del médico con sesión, detrás de requireSession
+│   ├── doctor-time-off.tsx # los días libres del médico con sesión y el formulario para agregar más, detrás de requireSession
 │   ├── api-status.tsx     # si el servicio está disponible, en el pie
 │   ├── site-footer.tsx    # pie de cada página
 │   ├── session-expiry-dialog.tsx # avisa antes de que venza la sesión, y cuando venció
@@ -246,6 +249,8 @@ src/
 │   ├── sign-in-link.tsx   # enlace para iniciar sesión que regresa a la página actual
 │   ├── site-header.tsx    # encabezado de cada página: enlace al inicio, cuenta, tema e idioma
 │   ├── theme-switcher.tsx # claro, oscuro o sistema, con botones de radio nativos
+│   ├── time-off-form.tsx  # agrega días libres completos, con un motivo opcional
+│   ├── time-off-list.tsx  # los próximos días libres, cada uno se quita tras un diálogo de confirmación
 │   ├── time-options.tsx   # los horarios libres como botones de radio, para agendar y para mover
 │   └── ui/                # librería de componentes
 │       ├── alert.tsx      # mensajes de información, éxito, aviso y error, anunciados cuando hace falta
@@ -295,6 +300,7 @@ src/
 │   ├── profile-slice.ts   # guardar el perfil, con el thunk saveProfile
 │   ├── reschedule-slice.ts # mover una cita, con el thunk rescheduleAppointment
 │   ├── schedule-slice.ts  # guardar el horario semanal de un médico, con el thunk saveSchedule
+│   ├── time-off-slice.ts  # agregar y quitar días libres de un médico, con los thunks addTimeOff y removeTimeOff
 │   ├── session-expiry-saga.ts # cuenta regresiva al vencimiento: primero el aviso, luego el fin
 │   ├── session-expiry-slice.ts # cuándo vence la sesión y si el aviso está abierto
 │   ├── session-slice.ts   # quién inició sesión, con los thunks signIn, signUp y signOut
@@ -335,7 +341,7 @@ Están escritas en inglés, como el código.
 6. ~~Páginas públicas: inicio, servicios y médicos~~ ✅
 7. ~~Área del paciente: perfil, reservas, mis citas, registro de accesos~~ ✅
 8. ~~Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día~~ ✅
-9. Área del médico: agenda, horario y días libres, asistencia
+9. ~~Área del médico: agenda, horario y días libres, asistencia~~ ✅
 10. Expediente clínico: antecedentes, notas clínicas, archivos
 11. Chat en tiempo real
 12. Administración: usuarios, servicios, médicos y registro de auditoría

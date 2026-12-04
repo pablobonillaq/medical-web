@@ -551,8 +551,89 @@ const validSchedule = (blocks) => {
   )
 }
 
+// The time off of each doctor, by id. In memory only, and the free times don't read it either
+const timeOff = new Map()
+
+// Who may see a doctor's time off (the admin, the front desk and the doctor themselves) and who
+// may change it (the admin and the doctor themselves), as in the real API
+const managesDoctor = (user, doctorId) =>
+  user.role === 'admin' || doctorOfAccount.get(user.id) === doctorId
+const timeOffAccess = (request, doctorId, change) => {
+  const user = sessionUser(request)
+  if (!user) return { status: 401, body: { error: 'Authentication required' } }
+  if (!doctors.some(({ id }) => id === doctorId)) {
+    return { status: 404, body: { error: 'Doctor not found' } }
+  }
+  const allowed = managesDoctor(user, doctorId) || (!change && user.role === 'employee')
+  return allowed ? null : { status: 403, body: { error: 'Forbidden' } }
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/doctors\/([^/]+)\/time-off$/,
+    // The time off that has not ended yet, the earliest first
+    handler: (request, doctorId) => {
+      const denied = timeOffAccess(request, doctorId, false)
+      if (denied) return denied
+      const upcoming = [...timeOff.values()]
+        .filter((item) => item.doctorId === doctorId && Date.parse(item.endsAt) > Date.now())
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      return { status: 200, body: { timeOff: upcoming } }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/doctors\/([^/]+)\/time-off$/,
+    // The real API's rules: the end after the start and in the future, a reason of up to 200
+    // characters, and no overlap with other time off of the doctor (409)
+    handler: async (request, doctorId) => {
+      const denied = timeOffAccess(request, doctorId, true)
+      if (denied) return denied
+      const { startsAt, endsAt, reason } = await readJson(request)
+      const start = Date.parse(startsAt)
+      const end = Date.parse(endsAt)
+      const trimmed = typeof reason === 'string' ? reason.trim() : undefined
+      if (!(start < end) || end <= Date.now() || (trimmed?.length ?? 0) > 200) {
+        return { status: 400, body: { error: 'Invalid data' } }
+      }
+      const overlaps = [...timeOff.values()].some(
+        (item) =>
+          item.doctorId === doctorId &&
+          Date.parse(item.startsAt) < end &&
+          Date.parse(item.endsAt) > start,
+      )
+      if (overlaps) {
+        return { status: 409, body: { error: 'It overlaps with another time off of this doctor' } }
+      }
+      const created = {
+        id: randomUUID(),
+        doctorId,
+        startsAt: new Date(start).toISOString(),
+        endsAt: new Date(end).toISOString(),
+        reason: trimmed || null,
+        createdAt: new Date().toISOString(),
+      }
+      timeOff.set(created.id, created)
+      return { status: 201, body: { timeOff: created } }
+    },
+  },
+  {
+    method: 'DELETE',
+    path: /^\/doctors\/([^/]+\/time-off\/[^/]+)$/,
+    // The path has both ids: "doctorId/time-off/timeOffId"
+    handler: (request, ids) => {
+      const [doctorId, , id] = ids.split('/')
+      const denied = timeOffAccess(request, doctorId, true)
+      if (denied) return denied
+      if (timeOff.get(id)?.doctorId !== doctorId) {
+        return { status: 404, body: { error: 'Time off not found' } }
+      }
+      timeOff.delete(id)
+      return { status: 204 }
+    },
+  },
   {
     method: 'GET',
     path: /^\/doctors\/([^/]+)\/schedule$/,

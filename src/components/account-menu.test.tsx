@@ -77,7 +77,7 @@ describe('AccountMenu', () => {
     expect(screen.queryByRole('link', { name: 'Mis citas' })).not.toBeInTheDocument()
   })
 
-  it('links doctors to their agenda and schedule, and to no other area', () => {
+  it('links doctors to their agenda, schedule and time off, and to no other area', () => {
     renderMenu(es.account, 'es', testUsers.doctor)
 
     expect(screen.getByRole('link', { name: 'Mi agenda' })).toHaveAttribute(
@@ -88,10 +88,9 @@ describe('AccountMenu', () => {
       'href',
       '/es/doctor/schedule',
     )
-
-    expect(screen.getByRole('link', { name: 'Mi agenda' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Mis días libres' })).toHaveAttribute(
       'href',
-      '/es/doctor/agenda',
+      '/es/doctor/time-off',
     )
     expect(screen.queryByRole('link', { name: 'Pacientes' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis citas' })).not.toBeInTheDocument()

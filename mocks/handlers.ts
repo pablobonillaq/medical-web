@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw/http'
-import { testDoctors, testSchedule, testServices } from './catalog'
+import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
 
@@ -32,6 +32,26 @@ export const handlers = [
       })),
     })
   }),
+  // A doctor's upcoming time off, read on the server, and the changes the browser sends
+  http.get('*/doctors/:id/time-off', () => HttpResponse.json({ timeOff: testTimeOff })),
+  http.post('*/api/doctors/:id/time-off', async ({ request, params }) =>
+    HttpResponse.json(
+      {
+        timeOff: {
+          id: '0190a7b2-6666-7000-8000-000000000012',
+          doctorId: params.id,
+          reason: null,
+          ...((await request.json()) as object),
+          createdAt: new Date().toISOString(),
+        },
+      },
+      { status: 201 },
+    ),
+  ),
+  http.delete(
+    '*/api/doctors/:id/time-off/:timeOffId',
+    () => new HttpResponse(null, { status: 204 }),
+  ),
   // The signed-in patient's profile, read on the server, and the change the browser sends
   http.get('*/patients/me', () => HttpResponse.json({ patient: testProfile })),
   http.get('*/patients/me/access-log', () => HttpResponse.json(testAccessLog)),
