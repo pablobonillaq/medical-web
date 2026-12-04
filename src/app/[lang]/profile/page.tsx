@@ -10,8 +10,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: profilePage.title }
 }
 
-// Patients only. The heading and the privacy section are in the static shell; the profile reads
-// the session, so it streams in. Without a session the Proxy already sent the visitor to sign in
+// Patients only. The heading and the sections on the record and privacy are in the static
+// shell; the profile reads the session, so it streams in. Without a session the Proxy already
+// sent the visitor to sign in
 export default async function ProfilePage() {
   const locale = await getLocale()
   const { profilePage } = await getDictionary()
@@ -25,6 +26,18 @@ export default async function ProfilePage() {
       <Suspense fallback={<ProfileDetailsFallback label={profilePage.loading} />}>
         <ProfileDetails labels={profilePage} />
       </Suspense>
+      <section aria-labelledby="profile-record" className="mt-6 flex flex-col gap-3">
+        <h2 id="profile-record" className="text-xl font-semibold tracking-tight">
+          {profilePage.medicalRecord}
+        </h2>
+        <p className="text-muted-foreground">{profilePage.medicalRecordIntro}</p>
+        <Link
+          href={`/${locale}/profile/medical-history`}
+          className={buttonVariants({ variant: 'secondary', className: 'self-start' })}
+        >
+          {profilePage.medicalHistory}
+        </Link>
+      </section>
       <section aria-labelledby="profile-privacy" className="mt-6 flex flex-col gap-3">
         <h2 id="profile-privacy" className="text-xl font-semibold tracking-tight">
           {profilePage.privacy}

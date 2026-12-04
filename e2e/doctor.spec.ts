@@ -29,8 +29,11 @@ test('a doctor sees their own day, without changing what is not theirs to change
   const row = page.getByRole('row').filter({ hasText: 'Ramón Ortega Salas' })
   await expect(row).toContainText('Consulta general · Ana Garay')
   await expect(row).toContainText('Agendada')
-  // The patient's file is the front desk's, and confirming is for the patient and the front desk
-  await expect(row.getByRole('link')).toHaveCount(0)
+  // The patient's name opens their medical record; confirming is for the patient and the front desk
+  await expect(row.getByRole('link', { name: 'Ramón Ortega Salas' })).toHaveAttribute(
+    'href',
+    /^\/es\/doctor\/patients\/[^/]+$/,
+  )
   await expect(row.getByRole('button')).toHaveCount(0)
   await expectNoAccessibilityViolations(page)
 })

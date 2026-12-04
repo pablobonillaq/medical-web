@@ -197,7 +197,7 @@ describe('AgendaDay', () => {
     expect(screen.getByText('No pudimos cargar la agenda')).toBeInTheDocument()
   })
 
-  it('shows a doctor their own day: no choice of doctor, no files, only the attendance', async () => {
+  it("shows a doctor their own day: no choice of doctor, the patients' records, only the attendance", async () => {
     signedIn(testUsers.doctor)
     const asked = agenda([started, testAppointment])
     let doctorsAsked = false
@@ -218,8 +218,10 @@ describe('AgendaDay', () => {
       '/es/doctor/agenda',
     )
     const [, early, later] = screen.getAllByRole('row')
-    expect(within(early).queryByRole('link')).not.toBeInTheDocument()
-    expect(within(early).getByRole('cell', { name: 'Elena Quiroga' })).toBeInTheDocument()
+    expect(within(early).getByRole('link', { name: 'Elena Quiroga' })).toHaveAttribute(
+      'href',
+      '/es/doctor/patients/patient-2',
+    )
     expect(within(early).getByRole('button', { name: /^Asistió/ })).toBeInTheDocument()
     // Not started yet: confirming is for the patient and the front desk
     expect(within(later).queryByRole('button')).not.toBeInTheDocument()

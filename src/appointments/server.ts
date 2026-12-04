@@ -73,6 +73,20 @@ export async function getPatientAppointments(
   return serverApiRequest<AppointmentPage>(`/appointments?${search}`)
 }
 
+// Who a patient of the signed-in doctor is, from their latest appointment with them: the API
+// gives doctors only their own appointments, and no patient file. null when they have none,
+// or the id is not a patient's (400). Read on the server with the doctor's session
+export async function getMyPatient(patientId: string): Promise<Appointment['patient'] | null> {
+  const query = new URLSearchParams({ patientId, order: 'desc', page: '1', pageSize: '1' })
+  try {
+    const { appointments } = await serverApiRequest<AppointmentPage>(`/appointments?${query}`)
+    return appointments[0]?.patient ?? null
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) return null
+    throw error
+  }
+}
+
 // The appointments of a day at the clinic, earliest first, for the front desk's agenda: every
 // doctor's, or one doctor's. Read on the server with the staff member's session. A clinic does
 // not see 100 patients a day, so one page is enough

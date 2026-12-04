@@ -457,14 +457,14 @@ const routes = {
     const page = Number(query.get('page') ?? 1)
     const pageSize = Number(query.get('pageSize') ?? 20)
     const direction = query.get('order') === 'desc' ? -1 : 1
-    // The staff see anyone's (one patient's with ?patientId=); doctors and patients, their own
+    // The staff see anyone's; doctors and patients, their own. The staff and doctors can ask for
+    // one patient's with ?patientId=; a patient only has their own
     const staff = ['employee', 'admin'].includes(user.role)
-    const patientId = query.get('patientId')
+    const patientId = user.role === 'patient' ? null : query.get('patientId')
     const doctorId = query.get('doctorId')
     const mine = [...appointments.values()]
-      .filter((booked) =>
-        staff ? !patientId || booked.patientId === patientId : owns(user, booked),
-      )
+      .filter((booked) => staff || owns(user, booked))
+      .filter((booked) => !patientId || booked.patientId === patientId)
       .map(({ appointment }) => appointment)
       .filter(({ doctor }) => !doctorId || doctor.id === doctorId)
       .filter(({ startsAt }) => (!from || startsAt >= from) && (!to || startsAt < to))
@@ -568,8 +568,110 @@ const timeOffAccess = (request, doctorId, change) => {
   return allowed ? null : { status: 403, body: { error: 'Forbidden' } }
 }
 
+// The medical history of each patient, by the id of their profile. In memory only. Luz Méndez's
+// was recorded by Ana Garay
+const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+const HISTORY_TEXT_FIELDS = [
+  'allergies',
+  'chronicConditions',
+  'currentMedications',
+  'surgicalHistory',
+  'familyHistory',
+]
+const doctorName = (userId) => {
+  const doctor = doctors.find(({ id }) => id === doctorOfAccount.get(userId))
+  return doctor ? `${doctor.firstName} ${doctor.lastName}` : null
+}
+const historyOf = (patientId, fields, user, updatedAt) => ({
+  id: `history-of-${patientId}`,
+  patientId,
+  ...fields,
+  createdAt: updatedAt,
+  updatedAt,
+  updatedBy: { userId: user.id, name: doctorName(user.id) },
+})
+const luz = profiles.get(patient.id)
+const medicalHistories = new Map([
+  [
+    luz.id,
+    historyOf(
+      luz.id,
+      {
+        bloodType: 'O+',
+        allergies: 'Polen',
+        chronicConditions: null,
+        currentMedications: 'Loratadina en primavera',
+        surgicalHistory: null,
+        familyHistory: 'Diabetes tipo 2 (madre)',
+      },
+      doctorUser,
+      '2026-11-20T16:20:00.000Z',
+    ),
+  ],
+])
+
+// Who may open a medical record, as in the real API: the patient themselves, or a doctor with an
+// appointment with them that is not cancelled. Anyone else gets a 404, as if there were no patient
+const recordAccess = (request, patientId) => {
+  const user = sessionUser(request)
+  if (!user) return { denied: { status: 401, body: { error: 'Authentication required' } } }
+  if (user.role === 'patient' && profiles.get(user.id)?.id === patientId) {
+    return { user, kind: 'patient' }
+  }
+  const doctorId = doctorOfAccount.get(user.id)
+  const treats = [...appointments.values()].some(
+    ({ appointment, patientId: bookedFor }) =>
+      bookedFor === patientId &&
+      appointment.doctor.id === doctorId &&
+      appointment.status !== 'cancelled',
+  )
+  if (user.role === 'doctor' && treats) return { user, kind: 'doctor' }
+  return { denied: { status: 404, body: { error: 'Patient not found' } } }
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/patients\/([^/]+)\/medical-history$/,
+    handler: (request, patientId) => {
+      const { denied } = recordAccess(request, patientId)
+      if (denied) return denied
+      return { status: 200, body: { medicalHistory: medicalHistories.get(patientId) ?? null } }
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/patients\/([^/]+)\/medical-history$/,
+    // Only the treating doctor changes it. The whole history is replaced; an empty text is null
+    handler: async (request, patientId) => {
+      const { denied, user, kind } = recordAccess(request, patientId)
+      if (denied) return denied
+      if (kind !== 'doctor') {
+        return {
+          status: 403,
+          body: { error: 'Only the treating doctor can change the medical record' },
+        }
+      }
+      const data = await readJson(request)
+      const bloodType = data.bloodType ?? null
+      const texts = HISTORY_TEXT_FIELDS.map((field) => [field, data[field] ?? null])
+      const valid =
+        (bloodType === null || BLOOD_TYPES.includes(bloodType)) &&
+        texts.every(
+          ([, value]) =>
+            value === null || (typeof value === 'string' && value.trim().length <= 2000),
+        )
+      if (!valid) return { status: 400, body: { error: 'Invalid data' } }
+      const fields = {
+        bloodType,
+        ...Object.fromEntries(texts.map(([field, value]) => [field, value?.trim() || null])),
+      }
+      const saved = historyOf(patientId, fields, user, new Date().toISOString())
+      medicalHistories.set(patientId, saved)
+      return { status: 200, body: { medicalHistory: saved } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/doctors\/([^/]+)\/time-off$/,

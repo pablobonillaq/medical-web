@@ -21,6 +21,17 @@ describe('ProfilePage', () => {
     expect(container.querySelector('[aria-busy="true"]')?.textContent).toBe('Loading your profile…')
   })
 
+  it('links to the medical history', async () => {
+    vi.mocked(lang).mockResolvedValue('es')
+    const container = document.createElement('div')
+
+    container.innerHTML = renderToStaticMarkup(await ProfilePage())
+
+    const link = container.querySelector('a[href="/es/profile/medical-history"]')
+    expect(link?.textContent).toBe('Ver mis antecedentes médicos')
+    expect(link?.closest('section')?.querySelector('h2')?.textContent).toBe('Mi expediente')
+  })
+
   it('links to who opened the record', async () => {
     vi.mocked(lang).mockResolvedValue('es')
     const container = document.createElement('div')

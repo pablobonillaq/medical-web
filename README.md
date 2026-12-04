@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 9 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area).
+> **Status:** in development. Phases 1 to 9 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area); Phase 10 (medical records) in progress: the medical history done.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -170,7 +170,7 @@ src/
 ├── appointments/
 │   ├── format.ts          # an appointment's date and time at the clinic, and calendar dates, per language
 │   ├── rules.ts           # what a patient, the front desk or a doctor may do with an appointment now
-│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() and getAgenda(), on the server
+│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments(), getMyPatient() and getAgenda(), on the server
 │   └── types.ts           # Appointment, Slot and Availability
 ├── auth/
 │   ├── constants.ts       # the name of the session cookie
@@ -197,12 +197,12 @@ src/
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
-│       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/) and time off (time-off/), doctors only
+│       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/), time off (time-off/) and their patients' records (patients/[id]/), doctors only
 │       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
-│       ├── profile/       # the patient's profile and who opened their record (access-log/), patients only
+│       ├── profile/       # the patient's profile, their medical history (medical-history/) and who opened their record (access-log/), patients only
 │       ├── register/      # patient sign-up page
 │       ├── doctors/       # the clinic's doctors, filtered by service (public)
 │       ├── services/      # the clinic's services (public)
@@ -224,11 +224,15 @@ src/
 │   ├── inline-script.tsx  # script that runs before the first paint, without React's warning
 │   ├── language-switcher.tsx # links to the same page in each language
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one
+│   ├── medical-history-details.tsx # the medical history to read, and when and by whom it changed
+│   ├── medical-history-form.tsx # the treating doctor changes the medical history
+│   ├── my-medical-history.tsx # the patient's own medical history, behind requireSession
 │   ├── my-appointments.tsx # upcoming and past appointments, the history page by page
 │   ├── new-patient-form.tsx # registers a patient without an account, then opens their file
 │   ├── new-patient.tsx    # the registration form, behind requireSession
 │   ├── pagination.tsx     # links to the page before and after, in the URL
 │   ├── patient-file.tsx   # a patient's file for the front desk: details and appointments
+│   ├── patient-record.tsx # a patient's medical record for the doctor who treats them
 │   ├── patient-search.tsx # the front desk's patient search: by name or phone, in the URL
 │   ├── profile-details.tsx # the patient's profile, read on the server behind requireSession
 │   ├── profile-form.tsx   # changes the profile and the reminder preferences
@@ -282,6 +286,9 @@ src/
 │   ├── cn.ts              # joins classes and resolves Tailwind conflicts
 │   ├── use-focus-first-invalid.ts # moves the focus to the first field with an error
 │   └── use-hydrated.ts    # whether React has hydrated the page yet
+├── medical-records/
+│   ├── medical-history.ts # getMedicalHistory(): a patient's medical history, read on the server
+│   └── types.ts           # MedicalHistory, the blood types and the fields of the history
 ├── patients/
 │   ├── access-log.ts      # getMyAccessLog(): who opened the patient's record, read on the server
 │   ├── profile.ts         # getMyProfile(): the patient's own profile, read on the server
@@ -297,6 +304,7 @@ src/
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
 │   ├── hooks.ts           # typed useAppDispatch, useAppSelector and useAppStore
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
+│   ├── medical-history-slice.ts # saving a medical history, with the saveMedicalHistory thunk
 │   ├── profile-slice.ts   # saving the profile, with the saveProfile thunk
 │   ├── reschedule-slice.ts # moving an appointment, with the rescheduleAppointment thunk
 │   ├── schedule-slice.ts  # saving a doctor's weekly schedule, with the saveSchedule thunk

@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
+import { testMedicalHistory } from './medical-records'
 
 // The default answers of the fake API, shaped like the real Express API. A test that needs
 // another answer replaces one with server.use(...) for that test only.
@@ -63,6 +64,19 @@ export const handlers = [
     HttpResponse.json({
       patient: {
         ...testProfile,
+        ...((await request.json()) as object),
+        updatedAt: new Date().toISOString(),
+      },
+    }),
+  ),
+  // A patient's medical history, read on the server, and the new one the doctor sends
+  http.get('*/patients/:id/medical-history', () =>
+    HttpResponse.json({ medicalHistory: testMedicalHistory }),
+  ),
+  http.put('*/api/patients/:id/medical-history', async ({ request }) =>
+    HttpResponse.json({
+      medicalHistory: {
+        ...testMedicalHistory,
         ...((await request.json()) as object),
         updatedAt: new Date().toISOString(),
       },

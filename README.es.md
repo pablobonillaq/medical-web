@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 9 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico).
+> **Estado:** en desarrollo. Fases 1 a 9 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico); Fase 10 (expediente clínico) en curso: los antecedentes médicos listos.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -170,7 +170,7 @@ src/
 ├── appointments/
 │   ├── format.ts          # la fecha y hora de una cita en la clínica, y fechas de calendario, en cada idioma
 │   ├── rules.ts           # lo que un paciente, recepción o un médico puede hacer con una cita en este momento
-│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments() y getAgenda(), en el servidor
+│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments(), getMyPatient() y getAgenda(), en el servidor
 │   └── types.ts           # Appointment, Slot y Availability
 ├── auth/
 │   ├── constants.ts       # el nombre de la cookie de sesión
@@ -197,12 +197,12 @@ src/
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
-│       ├── doctor/        # el área del médico: su agenda (agenda/), su horario semanal (schedule/) y sus días libres (time-off/), solo médicos
+│       ├── doctor/        # el área del médico: su agenda (agenda/), su horario semanal (schedule/), sus días libres (time-off/) y el expediente de sus pacientes (patients/[id]/), solo médicos
 │       ├── front-desk/    # el área de recepción: la agenda del día (agenda/), búsqueda de pacientes (patients/), fichas (patients/[id]/), agendar por un paciente (patients/[id]/book/) y registro (patients/new/), solo recepción
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
 │       ├── login/         # página de inicio de sesión
-│       ├── profile/       # el perfil del paciente y quién abrió su expediente (access-log/), solo pacientes
+│       ├── profile/       # el perfil del paciente, sus antecedentes médicos (medical-history/) y quién abrió su expediente (access-log/), solo pacientes
 │       ├── register/      # página de registro de pacientes
 │       ├── doctors/       # los médicos de la clínica, con filtro por servicio (pública)
 │       ├── services/      # los servicios de la clínica (pública)
@@ -224,11 +224,15 @@ src/
 │   ├── inline-script.tsx  # script que corre antes del primer pintado, sin el aviso de React
 │   ├── language-switcher.tsx # enlaces a la misma página en cada idioma
 │   ├── main-nav.tsx       # las secciones públicas del sitio, marcando la actual
+│   ├── medical-history-details.tsx # los antecedentes médicos para leer, y cuándo y quién los cambió
+│   ├── medical-history-form.tsx # el médico tratante cambia los antecedentes médicos
+│   ├── my-medical-history.tsx # los antecedentes médicos del propio paciente, detrás de requireSession
 │   ├── my-appointments.tsx # citas próximas y anteriores, el historial por páginas
 │   ├── new-patient-form.tsx # registra a un paciente sin cuenta y abre su ficha
 │   ├── new-patient.tsx    # el formulario de registro, detrás de requireSession
 │   ├── pagination.tsx     # enlaces a la página anterior y la siguiente, en la URL
 │   ├── patient-file.tsx   # la ficha de un paciente para recepción: datos y citas
+│   ├── patient-record.tsx # el expediente de un paciente para el médico que lo atiende
 │   ├── patient-search.tsx # la búsqueda de pacientes de recepción: por nombre o teléfono, en la URL
 │   ├── profile-details.tsx # el perfil del paciente, leído en el servidor detrás de requireSession
 │   ├── profile-form.tsx   # cambia el perfil y las preferencias de recordatorios
@@ -282,6 +286,9 @@ src/
 │   ├── cn.ts              # une clases y resuelve los choques de Tailwind
 │   ├── use-focus-first-invalid.ts # mueve el foco al primer campo con error
 │   └── use-hydrated.ts    # si React ya hidrató la página
+├── medical-records/
+│   ├── medical-history.ts # getMedicalHistory(): los antecedentes médicos de un paciente, leídos en el servidor
+│   └── types.ts           # MedicalHistory, los tipos de sangre y los campos de los antecedentes
 ├── patients/
 │   ├── access-log.ts      # getMyAccessLog(): quién abrió el expediente del paciente, leído en el servidor
 │   ├── profile.ts         # getMyProfile(): el perfil del paciente, leído en el servidor
@@ -297,6 +304,7 @@ src/
 │   ├── booking-slice.ts   # agendar una cita, con el thunk bookAppointment
 │   ├── hooks.ts           # useAppDispatch, useAppSelector y useAppStore tipados
 │   ├── patient-registration-slice.ts # registrar a un paciente, con el thunk registerPatient
+│   ├── medical-history-slice.ts # guardar los antecedentes médicos, con el thunk saveMedicalHistory
 │   ├── profile-slice.ts   # guardar el perfil, con el thunk saveProfile
 │   ├── reschedule-slice.ts # mover una cita, con el thunk rescheduleAppointment
 │   ├── schedule-slice.ts  # guardar el horario semanal de un médico, con el thunk saveSchedule

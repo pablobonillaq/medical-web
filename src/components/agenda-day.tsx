@@ -46,8 +46,9 @@ const isDate = (value: unknown): value is string => {
 
 // The agenda of one day at the clinic (today, or the one in the URL), earliest first, with what
 // each one may do with every appointment. The front desk sees every doctor's, or one's, and opens
-// the patients' files; a doctor sees their own. The day and the doctor are a GET form, so they
-// live in the URL. It reads the session and the URL, so the page puts it behind <Suspense>
+// the patients' files; a doctor sees their own, and opens the patients' records. The day and the
+// doctor are a GET form, so they live in the URL. It reads the session and the URL, so the page
+// puts it behind <Suspense>
 export async function AgendaDay({
   locale,
   labels,
@@ -155,17 +156,13 @@ export async function AgendaDay({
                       {appointmentTime(appointment.startsAt, locale)}
                     </TableHeader>
                     <TableCell>
-                      {/* The patient's file is the front desk's */}
-                      {frontDesk ? (
-                        <Link
-                          href={`/${locale}/front-desk/patients/${patient.id}`}
-                          className="underline underline-offset-4 hover:text-primary"
-                        >
-                          {patientName}
-                        </Link>
-                      ) : (
-                        patientName
-                      )}
+                      {/* The front desk opens the patient's file; the doctor, their record */}
+                      <Link
+                        href={`/${locale}/${frontDesk ? 'front-desk' : 'doctor'}/patients/${patient.id}`}
+                        className="underline underline-offset-4 hover:text-primary"
+                      >
+                        {patientName}
+                      </Link>
                     </TableCell>
                     <TableCell>
                       <span lang={catalogLang}>{service.name}</span> · {doctor.firstName}{' '}
