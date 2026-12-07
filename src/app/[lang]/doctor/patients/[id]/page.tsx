@@ -12,12 +12,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // Doctors only, and only their patients. The heading is in the static shell; the record reads
-// the session and the URL, so it streams in
+// the session and the URL (?page= of the notes), so it streams in
 export default async function PatientRecordPage({
   params,
+  searchParams,
 }: PageProps<'/[lang]/doctor/patients/[id]'>) {
   const locale = await getLocale()
-  const { patientRecordPage, medicalHistory } = await getDictionary()
+  const { patientRecordPage, medicalHistory, clinicalNotes } = await getDictionary()
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-16">
@@ -30,7 +31,9 @@ export default async function PatientRecordPage({
           locale={locale}
           labels={patientRecordPage}
           fields={medicalHistory}
+          notesLabels={clinicalNotes}
           params={params}
+          searchParams={searchParams}
         />
       </Suspense>
     </div>

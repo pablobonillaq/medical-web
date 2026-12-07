@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 9 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area); Phase 10 (medical records) in progress: the medical history done.
+> **Status:** in development. Phases 1 to 9 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area); Phase 10 (medical records) in progress: the medical history and the clinical notes done.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history and the clinical notes)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -170,7 +170,7 @@ src/
 ├── appointments/
 │   ├── format.ts          # an appointment's date and time at the clinic, and calendar dates, per language
 │   ├── rules.ts           # what a patient, the front desk or a doctor may do with an appointment now
-│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments(), getMyPatient() and getAgenda(), on the server
+│   ├── server.ts          # getAvailability(), getAppointment(), getMyAppointments(), getPatientAppointments(), getMyPatientAppointments() and getAgenda(), on the server
 │   └── types.ts           # Appointment, Slot and Availability
 ├── auth/
 │   ├── constants.ts       # the name of the session cookie
@@ -221,6 +221,7 @@ src/
 │   ├── appointment-status-badge.tsx # an appointment's status, in words and color
 │   ├── book-for-patient.tsx # the front desk books for a patient, with the same steps
 │   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
+│   ├── clinical-note-list.tsx # the clinical notes, their corrections and earlier versions; their author corrects them in a dialog
 │   ├── inline-script.tsx  # script that runs before the first paint, without React's warning
 │   ├── language-switcher.tsx # links to the same page in each language
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one
@@ -232,7 +233,8 @@ src/
 │   ├── new-patient.tsx    # the registration form, behind requireSession
 │   ├── pagination.tsx     # links to the page before and after, in the URL
 │   ├── patient-file.tsx   # a patient's file for the front desk: details and appointments
-│   ├── patient-record.tsx # a patient's medical record for the doctor who treats them
+│   ├── new-note-form.tsx  # a new clinical note, for one of the doctor's appointments with the patient or for none
+│   ├── patient-record.tsx # a patient's medical record for the doctor who treats them: history and clinical notes
 │   ├── patient-search.tsx # the front desk's patient search: by name or phone, in the URL
 │   ├── profile-details.tsx # the patient's profile, read on the server behind requireSession
 │   ├── profile-form.tsx   # changes the profile and the reminder preferences
@@ -251,6 +253,7 @@ src/
 │   ├── slot-picker-form.tsx # the free times, the notes and the booking
 │   ├── service-list.tsx   # the services as cards, or a warning if the API is down
 │   ├── sign-in-link.tsx   # link to sign in that comes back to the current page
+│   ├── soap-fields.tsx    # the four parts of a note in SOAP order, for a new note and a correction
 │   ├── site-header.tsx    # banner of every page: link home, account, theme and language
 │   ├── theme-switcher.tsx # light, dark or system, as native radio buttons
 │   ├── time-off-form.tsx  # adds whole days off, with an optional reason
@@ -287,8 +290,10 @@ src/
 │   ├── use-focus-first-invalid.ts # moves the focus to the first field with an error
 │   └── use-hydrated.ts    # whether React has hydrated the page yet
 ├── medical-records/
+│   ├── clinical-notes.ts  # getClinicalNotes(): a patient's clinical notes, page by page, read on the server
 │   ├── medical-history.ts # getMedicalHistory(): a patient's medical history, read on the server
-│   └── types.ts           # MedicalHistory, the blood types and the fields of the history
+│   ├── note-rules.ts      # the parts a note (and its correction) can't go without, checked before sending
+│   └── types.ts           # MedicalHistory and its fields, and the clinical notes in SOAP format with their corrections
 ├── patients/
 │   ├── access-log.ts      # getMyAccessLog(): who opened the patient's record, read on the server
 │   ├── profile.ts         # getMyProfile(): the patient's own profile, read on the server
@@ -304,6 +309,7 @@ src/
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
 │   ├── hooks.ts           # typed useAppDispatch, useAppSelector and useAppStore
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
+│   ├── clinical-notes-slice.ts # writing and correcting clinical notes, with the createNote and amendNote thunks
 │   ├── medical-history-slice.ts # saving a medical history, with the saveMedicalHistory thunk
 │   ├── profile-slice.ts   # saving the profile, with the saveProfile thunk
 │   ├── reschedule-slice.ts # moving an appointment, with the rescheduleAppointment thunk

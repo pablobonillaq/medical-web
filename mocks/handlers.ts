@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testMedicalHistory } from './medical-records'
+import { testMedicalHistory, testNotePage, testNotes } from './medical-records'
 
 // The default answers of the fake API, shaped like the real Express API. A test that needs
 // another answer replaces one with server.use(...) for that test only.
@@ -82,6 +82,30 @@ export const handlers = [
       },
     }),
   ),
+  // A patient's clinical notes, read on the server, and the notes and corrections the doctor
+  // sends
+  http.get('*/patients/:id/notes', () => HttpResponse.json(testNotePage)),
+  http.post('*/api/patients/:id/notes', async ({ request }) =>
+    HttpResponse.json(
+      { note: { ...testNotes[0], ...((await request.json()) as object) } },
+      { status: 201 },
+    ),
+  ),
+  http.post('*/api/patients/:id/notes/:noteId/amendments', async ({ request, params }) => {
+    const { reason, ...note } = (await request.json()) as { reason: string }
+    return HttpResponse.json(
+      {
+        note: {
+          ...testNotes[0],
+          ...note,
+          id: '0190a7b2-8888-7000-8000-000000000004',
+          amendsNoteId: params.noteId,
+          amendmentReason: reason,
+        },
+      },
+      { status: 201 },
+    )
+  }),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser
   http.get('*/availability', () => HttpResponse.json(testAvailability)),

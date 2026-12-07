@@ -629,8 +629,168 @@ const recordAccess = (request, patientId) => {
   return { denied: { status: 404, body: { error: 'Patient not found' } } }
 }
 
+// The clinical notes, originals and corrections, by id. In memory only
+const clinicalNotes = new Map()
+// The appointments a note can be for: not cancelled nor missed
+const NOTE_STATUSES = ['scheduled', 'confirmed', 'completed']
+
+// A note as the API answers it: who wrote it, and its corrections, the oldest first
+const noteFields = ({ doctorId, ...note }) => {
+  const doctor = doctors.find(({ id }) => id === doctorId)
+  return {
+    ...note,
+    doctor: {
+      id: doctor.id,
+      name: `${doctor.firstName} ${doctor.lastName}`,
+      specialty: doctor.specialty,
+    },
+  }
+}
+const noteResponse = (note) => ({
+  ...noteFields(note),
+  amendments: [...clinicalNotes.values()]
+    .filter(({ amendsNoteId }) => amendsNoteId === note.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map(noteFields),
+})
+
+// The four parts of a note, trimmed, as the real API checks them: subjective, assessment and
+// plan are required; the objective findings are optional (null when empty). null if invalid
+const soapFrom = ({ subjective, objective, assessment, plan }) => {
+  const text = (value) => (typeof value === 'string' ? value.trim() : null)
+  const soap = {
+    subjective: text(subjective),
+    objective: text(objective ?? '') || null,
+    assessment: text(assessment),
+    plan: text(plan),
+  }
+  const valid =
+    [soap.subjective, soap.assessment, soap.plan].every((value) => value && value.length <= 5000) &&
+    (soap.objective?.length ?? 0) <= 5000
+  return valid ? soap : null
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/patients\/([^/]+)\/notes$/,
+    // Only the treating doctor reads them: the patient gets a 403, anyone else a 404
+    handler: (request, patientId) => {
+      const { denied, kind } = recordAccess(request, patientId)
+      if (denied) return denied
+      if (kind !== 'doctor') {
+        return { status: 403, body: { error: 'Only the treating doctor can read clinical notes' } }
+      }
+      const query = new URL(request.url, 'http://localhost').searchParams
+      const page = Number(query.get('page') ?? 1)
+      const pageSize = Number(query.get('pageSize') ?? 20)
+      const originals = [...clinicalNotes.values()]
+        .filter((note) => note.patientId === patientId && note.amendsNoteId === null)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return {
+        status: 200,
+        body: {
+          notes: originals.slice((page - 1) * pageSize, page * pageSize).map(noteResponse),
+          page,
+          pageSize,
+          total: originals.length,
+        },
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/patients\/([^/]+)\/notes$/,
+    // By the treating doctor, for one of their appointments with the patient or for none. An
+    // appointment has one note at most (409)
+    handler: async (request, patientId) => {
+      const { denied, user, kind } = recordAccess(request, patientId)
+      if (denied) return denied
+      if (kind !== 'doctor') {
+        return {
+          status: 403,
+          body: { error: 'Only the treating doctor can change the medical record' },
+        }
+      }
+      const data = await readJson(request)
+      const soap = soapFrom(data)
+      if (!soap) return { status: 400, body: { error: 'Invalid data' } }
+      const doctorId = doctorOfAccount.get(user.id)
+      const appointmentId = data.appointmentId ?? null
+      if (appointmentId !== null) {
+        const booked = appointments.get(appointmentId)
+        const valid =
+          booked?.patientId === patientId &&
+          booked.appointment.doctor.id === doctorId &&
+          NOTE_STATUSES.includes(booked.appointment.status)
+        if (!valid) return { status: 400, body: { error: 'Invalid appointment' } }
+        const taken = [...clinicalNotes.values()].some(
+          (note) => note.appointmentId === appointmentId,
+        )
+        if (taken) {
+          return { status: 409, body: { error: 'This appointment already has a clinical note' } }
+        }
+      }
+      const note = {
+        id: randomUUID(),
+        patientId,
+        doctorId,
+        appointmentId,
+        amendsNoteId: null,
+        amendmentReason: null,
+        ...soap,
+        createdAt: new Date().toISOString(),
+      }
+      clinicalNotes.set(note.id, note)
+      return { status: 201, body: { note: noteResponse(note) } }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/patients\/([^/]+\/notes\/[^/]+)\/amendments$/,
+    // The path has both ids: "patientId/notes/noteId". Only who wrote the original corrects it
+    handler: async (request, ids) => {
+      const [patientId, , noteId] = ids.split('/')
+      const { denied, user, kind } = recordAccess(request, patientId)
+      if (denied) return denied
+      if (kind !== 'doctor') {
+        return {
+          status: 403,
+          body: { error: 'Only the treating doctor can change the medical record' },
+        }
+      }
+      const original = clinicalNotes.get(noteId)
+      if (original?.patientId !== patientId) {
+        return { status: 404, body: { error: 'Clinical note not found' } }
+      }
+      if (original.amendsNoteId !== null) {
+        return { status: 400, body: { error: 'Amend the original note, not an amendment' } }
+      }
+      const doctorId = doctorOfAccount.get(user.id)
+      if (original.doctorId !== doctorId) {
+        return { status: 403, body: { error: 'Only the author of a note can amend it' } }
+      }
+      const data = await readJson(request)
+      const soap = soapFrom(data)
+      const reason = typeof data.reason === 'string' ? data.reason.trim() : ''
+      if (!soap || !reason || reason.length > 500) {
+        return { status: 400, body: { error: 'Invalid data' } }
+      }
+      const amendment = {
+        id: randomUUID(),
+        patientId,
+        doctorId,
+        appointmentId: null,
+        amendsNoteId: original.id,
+        amendmentReason: reason,
+        ...soap,
+        createdAt: new Date().toISOString(),
+      }
+      clinicalNotes.set(amendment.id, amendment)
+      return { status: 201, body: { note: noteResponse(amendment) } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/patients\/([^/]+)\/medical-history$/,

@@ -30,3 +30,46 @@ export type MedicalHistory = MedicalHistoryFields & {
   updatedAt: string
   updatedBy: { userId: string; name: string | null }
 }
+
+// A clinical note in SOAP format: Subjective (what the patient reports), Objective (exam
+// findings, optional), Assessment (diagnosis) and Plan (treatment and follow-up)
+export const SOAP_FIELDS = ['subjective', 'objective', 'assessment', 'plan'] as const
+
+export type SoapField = (typeof SOAP_FIELDS)[number]
+
+// The most each part of a note takes, and the reason of a correction
+export const MAX_NOTE_TEXT = 5000
+export const MAX_AMENDMENT_REASON = 500
+
+export type SoapFields = {
+  subjective: string
+  objective: string | null
+  assessment: string
+  plan: string
+}
+
+// One version of a note as the API answers it: the original, or a correction of it
+// (amendsNoteId and amendmentReason). Notes are never edited nor deleted
+export type NoteVersion = SoapFields & {
+  id: string
+  patientId: string
+  appointmentId: string | null
+  amendsNoteId: string | null
+  amendmentReason: string | null
+  createdAt: string
+  doctor: { id: string; name: string; specialty: string }
+}
+
+// A correction: it always says which note it corrects and why
+export type NoteAmendment = NoteVersion & { amendsNoteId: string; amendmentReason: string }
+
+// An original note with its corrections, the oldest first
+export type ClinicalNote = NoteVersion & { amendments: NoteAmendment[] }
+
+// One page of GET /patients/:id/notes: the original notes, the newest first
+export type NotePage = {
+  notes: ClinicalNote[]
+  page: number
+  pageSize: number
+  total: number
+}
