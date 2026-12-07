@@ -670,8 +670,217 @@ const soapFrom = ({ subjective, objective, assessment, plan }) => {
   return valid ? soap : null
 }
 
+// The files of the medical records, by id, and their content apart. In memory only
+const attachments = new Map()
+const attachmentFiles = new Map()
+const ATTACHMENT_CATEGORIES = ['lab_result', 'imaging', 'prescription', 'referral', 'other']
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+
+// The type of a file by its first bytes, as the real API checks it: PDF, JPEG, PNG or WebP
+const fileType = (data) => {
+  const starts = (bytes, offset = 0) => bytes.every((byte, i) => data[offset + i] === byte)
+  if (starts([0x25, 0x50, 0x44, 0x46])) return 'application/pdf'
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg'
+  if (starts([0x89, 0x50, 0x4e, 0x47])) return 'image/png'
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp'
+  return null
+}
+
+// A multipart/form-data body, read with the FormData parser of fetch. null if it isn't one
+const readForm = async (request) => {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  try {
+    return await new Response(Buffer.concat(chunks), {
+      headers: { 'Content-Type': request.headers['content-type'] ?? '' },
+    }).formData()
+  } catch {
+    return null
+  }
+}
+
+// Who may reach the files: like the rest of the record, and also the front desk, which uploads
+// files but never opens them
+const fileAccess = (request, patientId) => {
+  const user = sessionUser(request)
+  const patientExists = [...profiles.values()].some(({ id }) => id === patientId)
+  if (user?.role === 'employee' && patientExists) return { user, kind: 'employee' }
+  return recordAccess(request, patientId)
+}
+
+// The Content-Disposition of a download, as Express's res.attachment() writes it: the name
+// always as filename="…" (non-ASCII characters as ?), and also as filename*= in UTF-8 when it
+// has any. Some browsers, like WebKit, only read the first one
+const downloadDisposition = (name) => {
+  const ascii = name.replace(/[^\x20-\x7e]/g, '?').replace(/["\\]/g, '\\$&')
+  const utf8 = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+  return ascii === name
+    ? `attachment; filename="${ascii}"`
+    : `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`
+}
+
+const attachmentResponse = (attachment) => ({
+  ...attachment,
+  status: attachment.voidedAt ? 'voided' : attachment.reviewedAt ? 'reviewed' : 'pending_review',
+})
+
+const onlyTheDoctor = {
+  status: 403,
+  body: { error: 'Only the treating doctor can change the medical record' },
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/patients\/([^/]+)\/attachments$/,
+    // The newest first. The front desk only sees what it uploaded; the voided files only the
+    // doctor, and only when asking for them
+    handler: (request, patientId) => {
+      const { denied, user, kind } = fileAccess(request, patientId)
+      if (denied) return denied
+      const query = new URL(request.url, 'http://localhost').searchParams
+      const page = Number(query.get('page') ?? 1)
+      const pageSize = Number(query.get('pageSize') ?? 20)
+      const withVoided = kind === 'doctor' && query.get('includeVoided') === 'true'
+      const found = [...attachments.values()]
+        .filter(
+          (attachment) =>
+            attachment.patientId === patientId &&
+            (kind !== 'employee' || attachment.uploadedBy.id === user.id) &&
+            (withVoided || attachment.voidedAt === null),
+        )
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      return {
+        status: 200,
+        body: {
+          attachments: found.slice((page - 1) * pageSize, page * pageSize).map(attachmentResponse),
+          page,
+          pageSize,
+          total: found.length,
+        },
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/patients\/([^/]+)\/attachments$/,
+    // One file of up to 10 MB whose content is a PDF or an image. A doctor's own needs no review
+    handler: async (request, patientId) => {
+      const { denied, user, kind } = fileAccess(request, patientId)
+      if (denied) return denied
+      const form = await readForm(request)
+      const file = form?.get('file')
+      if (!(file instanceof File) || file.size === 0) {
+        return { status: 400, body: { error: 'Send the file in the "file" field' } }
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        return { status: 413, body: { error: 'The file must be at most 10 MB' } }
+      }
+      const data = Buffer.from(await file.arrayBuffer())
+      const mimeType = fileType(data)
+      if (!mimeType) {
+        return { status: 415, body: { error: 'Only PDF, JPEG, PNG and WebP files are allowed' } }
+      }
+      const category = form.get('category') ?? 'other'
+      const description = String(form.get('description') ?? '').trim()
+      if (!ATTACHMENT_CATEGORIES.includes(category) || description.length > 500) {
+        return { status: 400, body: { error: 'Invalid data' } }
+      }
+      const now = new Date().toISOString()
+      const attachment = {
+        id: randomUUID(),
+        patientId,
+        clinicalNoteId: null,
+        category,
+        description: description || null,
+        originalName: file.name.split(/[\\/]/).pop().slice(0, 255),
+        mimeType,
+        sizeBytes: file.size,
+        reviewedAt: kind === 'doctor' ? now : null,
+        voidedAt: null,
+        voidReason: null,
+        createdAt: now,
+        uploadedBy: { id: user.id, role: user.role, name: doctorName(user.id) },
+      }
+      attachments.set(attachment.id, attachment)
+      attachmentFiles.set(attachment.id, data)
+      return { status: 201, body: { attachment: attachmentResponse(attachment) } }
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/patients\/([^/]+\/attachments\/[^/]+)\/download$/,
+    // The path has both ids: "patientId/attachments/attachmentId". Always a download, never
+    // cached; the front desk can't open clinical files, and only the doctor a voided one
+    handler: (request, ids) => {
+      const [patientId, , id] = ids.split('/')
+      const { denied, kind } = fileAccess(request, patientId)
+      if (denied) return denied
+      const attachment = attachments.get(id)
+      if (attachment?.patientId !== patientId) {
+        return { status: 404, body: { error: 'Attachment not found' } }
+      }
+      if (kind === 'employee') {
+        return { status: 403, body: { error: 'Front desk staff cannot open clinical files' } }
+      }
+      if (attachment.voidedAt && kind !== 'doctor') {
+        return { status: 404, body: { error: 'Attachment not found' } }
+      }
+      return {
+        status: 200,
+        file: attachmentFiles.get(attachment.id),
+        headers: {
+          'Content-Type': attachment.mimeType,
+          'Content-Length': String(attachment.sizeBytes),
+          'Content-Disposition': downloadDisposition(attachment.originalName),
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
+        },
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/patients\/([^/]+\/attachments\/[^/]+)\/(review|void)$/,
+    // Only the treating doctor reviews a file from the patient or the front desk, or voids a
+    // wrong one with its reason. A file already reviewed or voided is a 409
+    handler: async (request, ids) => {
+      const [patientId, , id] = ids.split('/')
+      const action = new URL(request.url, 'http://localhost').pathname.split('/').pop()
+      const { denied, kind } = fileAccess(request, patientId)
+      if (denied) return denied
+      if (kind !== 'doctor') return onlyTheDoctor
+      const attachment = attachments.get(id)
+      if (attachment?.patientId !== patientId) {
+        return { status: 404, body: { error: 'Attachment not found' } }
+      }
+      if (action === 'review') {
+        if (attachment.reviewedAt || attachment.voidedAt) {
+          return {
+            status: 409,
+            body: { error: 'The attachment was already reviewed or is voided' },
+          }
+        }
+        attachment.reviewedAt = new Date().toISOString()
+      } else {
+        const { reason } = await readJson(request)
+        const trimmed = typeof reason === 'string' ? reason.trim() : ''
+        if (trimmed.length < 3 || trimmed.length > 500) {
+          return { status: 400, body: { error: 'Invalid data' } }
+        }
+        if (attachment.voidedAt) {
+          return { status: 409, body: { error: 'The attachment is already voided' } }
+        }
+        attachment.voidedAt = new Date().toISOString()
+        attachment.voidReason = trimmed
+      }
+      return { status: 200, body: { attachment: attachmentResponse(attachment) } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/patients\/([^/]+)\/notes$/,
@@ -1066,12 +1275,13 @@ const server = createServer(async (request, response) => {
   const {
     status,
     body,
+    file,
     headers = {},
   } = route ? await route(request) : { status: 404, body: { error: 'Not found' } }
 
   response.writeHead(status, { 'Content-Type': 'application/json', ...headers })
-  // 204 No Content has no body
-  response.end(body === undefined ? undefined : JSON.stringify(body))
+  // A download sends the file as it is; 204 No Content has no body
+  response.end(file ?? (body === undefined ? undefined : JSON.stringify(body)))
 })
 
 // Next.js forwards /api/* through a pool of open connections. Node closes an idle connection

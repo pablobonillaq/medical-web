@@ -22,6 +22,10 @@ export const expectNoAccessibilityViolations = async (page: Page) => {
   const cookies = await page.context().cookies()
   if (browser === 'firefox' && cookies.some(({ name }) => name === SESSION_COOKIE)) return
 
+  // After a navigation inside the app, Next.js sets the <title> when the page's metadata
+  // arrives: axe waits for it, or it would report a page without a title
+  await expect(page).not.toHaveTitle('')
+
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze()

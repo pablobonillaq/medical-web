@@ -12,9 +12,19 @@ import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import { getMyDoctorId } from '@/doctors/schedule'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/es'
+import { attachmentItems } from '@/medical-records/attachment-rules'
+import { getAttachments } from '@/medical-records/attachments'
 import { getClinicalNotes } from '@/medical-records/clinical-notes'
 import { getMedicalHistory } from '@/medical-records/medical-history'
-import type { ClinicalNote, MedicalHistory, NotePage, NoteVersion } from '@/medical-records/types'
+import type {
+  AttachmentPage,
+  ClinicalNote,
+  MedicalHistory,
+  NotePage,
+  NoteVersion,
+} from '@/medical-records/types'
+import { AttachmentList } from './attachment-list'
+import { AttachmentUploadForm } from './attachment-upload-form'
 import { ClinicalNoteList, type NoteItem } from './clinical-note-list'
 import { historyUpdated } from './medical-history-details'
 import { MedicalHistoryForm } from './medical-history-form'
@@ -26,32 +36,39 @@ type PatientRecordProps = {
   labels: Dictionary['patientRecordPage']
   fields: Dictionary['medicalHistory']
   notesLabels: Dictionary['clinicalNotes']
+  filesLabels: Dictionary['attachments']
+  roles: Dictionary['account']['roles']
   params: Promise<{ id: string }>
-  // ?page= is the page of the clinical notes
+  // ?page= is the page of the clinical notes, and ?files= the page of the files
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 export const NOTES_PAGE_SIZE = 10
+export const FILES_PAGE_SIZE = 10
 
 // The appointments a note can be for: one that already started and was not cancelled nor
 // missed, as the API asks
 const NOTE_STATUSES = ['scheduled', 'confirmed', 'completed']
 
 // The medical record of a patient, for a doctor who treats them: who they are, their medical
-// history ready to change, and the clinical notes, to write, read page by page and correct. A
-// patient the doctor has never seen is a 404, as in the API. It reads the URL and the session,
-// so the page puts it behind <Suspense>
+// history ready to change, the clinical notes, to write, read page by page and correct, and the
+// files, to upload, download, review and void. A patient the doctor has never seen is a 404, as
+// in the API. It reads the URL and the session, so the page puts it behind <Suspense>
 export async function PatientRecord({
   locale,
   labels,
   fields,
   notesLabels,
+  filesLabels,
+  roles,
   params,
   searchParams,
 }: PatientRecordProps) {
   const { id } = await params
   const { user } = await requireSession({ path: `/doctor/patients/${id}`, roles: ['doctor'] })
-  const notesPage = pageParam((await searchParams).page)
+  const query = await searchParams
+  const notesPage = pageParam(query.page)
+  const filesPage = pageParam(query.files)
 
   const unavailable = (
     <Alert variant="warning" title={labels.unavailableTitle}>
@@ -69,11 +86,14 @@ export async function PatientRecord({
 
   let history: MedicalHistory | null
   let notes: NotePage
+  let files: AttachmentPage
   let doctorId: string | null
   try {
-    ;[history, notes, doctorId] = await Promise.all([
+    ;[history, notes, files, doctorId] = await Promise.all([
       getMedicalHistory(id),
       getClinicalNotes(id, { page: notesPage, pageSize: NOTES_PAGE_SIZE }),
+      // The doctor also sees the voided files, with the reason
+      getAttachments(id, { page: filesPage, pageSize: FILES_PAGE_SIZE, includeVoided: true }),
       getMyDoctorId(user.id),
     ])
   } catch (error) {
@@ -148,6 +168,9 @@ export async function PatientRecord({
     )
     .map(({ id, startsAt }) => ({ id, label: moment(startsAt) }))
   const heading = 'text-xl font-semibold tracking-tight'
+  // Each list keeps the page of the other one in the URL
+  const path = `/${locale}/doctor/patients/${id}`
+  const keep = (param: string, page: number) => (page > 1 ? { [param]: String(page) } : undefined)
 
   return (
     <div className="flex flex-col gap-10">
@@ -189,7 +212,8 @@ export async function PatientRecord({
           </h3>
           <ClinicalNoteList patientId={id} notes={notes.notes.map(toItem)} labels={notesLabels} />
           <Pagination
-            path={`/${locale}/doctor/patients/${id}`}
+            path={path}
+            query={keep('files', filesPage)}
             label={notesLabels.pagination}
             page={notesPage}
             pageSize={NOTES_PAGE_SIZE}
@@ -197,6 +221,48 @@ export async function PatientRecord({
             previous={notesLabels.newer}
             next={notesLabels.older}
             pageOf={notesLabels.pageOf}
+          />
+        </section>
+      </section>
+      <section aria-labelledby="record-files" className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h2 id="record-files" className={heading}>
+            {filesLabels.title}
+          </h2>
+          <p className="text-muted-foreground">{filesLabels.introDoctor}</p>
+        </div>
+        <section aria-labelledby="record-upload" className="flex flex-col gap-4">
+          <h3 id="record-upload" className="text-lg font-semibold">
+            {filesLabels.upload}
+          </h3>
+          <AttachmentUploadForm patientId={id} labels={filesLabels} />
+        </section>
+        <section aria-labelledby="record-file-list" className="flex flex-col gap-4">
+          <h3 id="record-file-list" className="text-lg font-semibold">
+            {filesLabels.list}
+          </h3>
+          <AttachmentList
+            patientId={id}
+            items={attachmentItems(files.attachments, {
+              locale,
+              labels: filesLabels,
+              roles,
+              viewer: 'doctor',
+            })}
+            none={filesLabels.none}
+            labels={filesLabels}
+          />
+          <Pagination
+            path={path}
+            query={keep('page', notesPage)}
+            param="files"
+            label={filesLabels.pagination}
+            page={filesPage}
+            pageSize={FILES_PAGE_SIZE}
+            total={files.total}
+            previous={filesLabels.newer}
+            next={filesLabels.older}
+            pageOf={filesLabels.pageOf}
           />
         </section>
       </section>

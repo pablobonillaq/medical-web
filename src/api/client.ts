@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
-  // Sent as JSON
+  // Sent as JSON; a FormData (a file upload) goes as multipart/form-data
   body?: unknown
 }
 
@@ -32,14 +32,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { body, ...init } = options
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
-  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  // fetch sets the multipart Content-Type itself, with the boundary between the parts
+  const form = body instanceof FormData
+  if (body !== undefined && !form) headers.set('Content-Type', 'application/json')
 
   let response: Response
   try {
     response = await fetch(new URL(`${API_PREFIX}${path}`, window.location.origin), {
       ...init,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || form ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'The API could not be reached')

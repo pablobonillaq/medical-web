@@ -1,9 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
-import { DOCTOR, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
+import { DOCTOR, EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
 
 // The description of a term in the medical history's list
 const described = (page: Page, term: string) =>
   page.locator('dt', { hasText: term }).locator('xpath=following-sibling::dd[1]')
+
+// A small PDF: the API checks the content, not the name
+const pdf = (name: string) => ({
+  name,
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4\n% Archivo de prueba\n'),
+})
 
 // Ana Garay signs in and opens Ramón Ortega Salas's record from her agenda: the fake API starts
 // with a consultation of his with her in 5 days
@@ -109,4 +116,84 @@ test('a doctor writes a clinical note and corrects it', async ({ page }, testInf
   await expect(note).toContainText('Loratadina 10 mg por 5 días.')
   await note.getByText('Versiones anteriores (1)').click()
   await expect(note.getByText(/^Original del /)).toBeVisible()
+})
+
+test('a patient uploads a file for their doctor to review, and downloads it', async ({ page }) => {
+  await newPatient(page)
+  await page.getByRole('banner').getByRole('link', { name: 'Mi perfil' }).click()
+  await page.getByRole('link', { name: 'Ver mis archivos' }).click()
+  await expect(page).toHaveURL('/es/profile/files')
+  await expect(page.getByText('Todavía no hay archivos.')).toBeVisible()
+  await expectNoAccessibilityViolations(page)
+  // Disabled until React hydrates (see AttachmentUploadForm)
+  const upload = page.getByRole('region', { name: 'Subir un archivo' })
+  await expect(upload.getByRole('button', { name: 'Subir archivo' })).toBeEnabled()
+
+  await upload.getByLabel(/^Archivo/).setInputFiles(pdf('biometria.pdf'))
+  await upload.getByLabel('Tipo de documento').selectOption('lab_result')
+  await upload.getByRole('button', { name: 'Subir archivo' }).click()
+
+  await expect(page.getByText('Subimos el archivo.')).toBeVisible()
+  const file = page.getByRole('listitem').filter({ hasText: 'biometria.pdf' })
+  await expect(file).toContainText('Por revisar')
+  await expect(file).toContainText('Resultado de laboratorio')
+  const downloading = page.waitForEvent('download')
+  await file.getByRole('link', { name: 'Descargar biometria.pdf' }).click()
+  expect((await downloading).suggestedFilename()).toBe('biometria.pdf')
+})
+
+test('the front desk uploads a file to a patient, without opening it', async ({
+  page,
+}, testInfo) => {
+  const name = `referencia-${testInfo.project.name}-${testInfo.repeatEachIndex}.pdf`
+  // The fake API starts with a consultation of Ramón Ortega Salas in 5 days
+  const date = new Date()
+  date.setDate(date.getDate() + 5)
+  await page.goto('/es/login?next=%2Fes%2Faccount')
+  await signIn(page, EMPLOYEE.email, EMPLOYEE.password)
+  await expect(page).toHaveURL('/es/account')
+  await page.goto(`/es/front-desk/agenda?date=${date.toLocaleDateString('en-CA')}`)
+  await page.getByRole('link', { name: 'Ramón Ortega Salas' }).click()
+  const files = page.getByRole('region', { name: 'Archivos' })
+  await expect(files.getByRole('button', { name: 'Subir archivo' })).toBeEnabled()
+
+  await files.getByLabel(/^Archivo/).setInputFiles(pdf(name))
+  await files.getByLabel('Tipo de documento').selectOption('referral')
+  await files.getByRole('button', { name: 'Subir archivo' }).click()
+
+  await expect(page.getByText('Subimos el archivo.')).toBeVisible()
+  const file = files.getByRole('listitem').filter({ hasText: name })
+  await expect(file).toContainText('Por revisar')
+  await expect(file.getByRole('link')).toHaveCount(0)
+})
+
+test('a doctor uploads a file to a patient, and voids it with a reason', async ({
+  page,
+}, testInfo) => {
+  const name = `estudio-${testInfo.project.name}-${testInfo.repeatEachIndex}.pdf`
+  await openRamonsRecord(page)
+  const upload = page.getByRole('region', { name: 'Subir un archivo' })
+  await expect(upload.getByRole('button', { name: 'Subir archivo' })).toBeEnabled()
+
+  await upload.getByLabel(/^Archivo/).setInputFiles(pdf(name))
+  await upload.getByLabel('Tipo de documento').selectOption('imaging')
+  await upload.getByRole('button', { name: 'Subir archivo' }).click()
+
+  await expect(page.getByText('Subimos el archivo.')).toBeVisible()
+  // A doctor's own file needs no review
+  const file = page.getByRole('listitem').filter({ hasText: name })
+  await expect(file).toContainText('Revisado')
+  await expect(file).toContainText('Subido por Ana Garay')
+
+  await file.getByRole('button', { name: `Anular ${name}` }).click()
+  const dialog = page.getByRole('dialog', { name: 'Anular el archivo' })
+  await expectNoAccessibilityViolations(page)
+  await dialog.getByLabel(/^Motivo/).fill('Es de otro paciente')
+  await dialog.getByRole('button', { name: 'Anular archivo' }).click()
+
+  await expect(page.getByText('Anulamos el archivo.')).toBeVisible()
+  await expect(dialog).toBeHidden()
+  // The doctor still sees it, with the reason
+  await expect(file).toContainText('Anulado')
+  await expect(file).toContainText('Motivo de la anulación: Es de otro paciente')
 })

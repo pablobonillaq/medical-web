@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 9 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico); Fase 10 (expediente clínico) en curso: los antecedentes médicos y las notas clínicas listos.
+> **Estado:** en desarrollo. Fases 1 a 10 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -21,7 +21,7 @@ Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agen
 - [x] Pacientes: reservar, cancelar, reprogramar y confirmar citas; ver quién abrió su expediente
 - [x] Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
 - [x] Médicos: agenda, horario semanal y días libres, asistencia
-- [ ] Expediente clínico: antecedentes, notas SOAP con correcciones, archivos
+- [x] Expediente clínico: antecedentes, notas SOAP con correcciones, archivos
 - [ ] Chat en tiempo real entre pacientes y recepción
 - [ ] Administración: usuarios, servicios, médicos y registro de auditoría
 - [ ] Accesibilidad: con WCAG 2.2 AA como meta (ver [Accesibilidad](#accesibilidad))
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos y las notas clínicas)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -202,7 +202,7 @@ src/
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
 │       ├── login/         # página de inicio de sesión
-│       ├── profile/       # el perfil del paciente, sus antecedentes médicos (medical-history/) y quién abrió su expediente (access-log/), solo pacientes
+│       ├── profile/       # el perfil del paciente, sus antecedentes médicos (medical-history/), sus archivos (files/) y quién abrió su expediente (access-log/), solo pacientes
 │       ├── register/      # página de registro de pacientes
 │       ├── doctors/       # los médicos de la clínica, con filtro por servicio (pública)
 │       ├── services/      # los servicios de la clínica (pública)
@@ -219,6 +219,8 @@ src/
 │   ├── appointment-list.tsx # citas como tarjetas: fecha y hora, servicio, médico, estado
 │   ├── appointment-details.tsx # una cita del paciente, en la hora de la clínica
 │   ├── appointment-status-badge.tsx # el estado de una cita, en palabras y color
+│   ├── attachment-list.tsx # los archivos de un expediente: descargar, revisar y anular tras un diálogo
+│   ├── attachment-upload-form.tsx # sube un PDF o una imagen a un expediente, con su tipo
 │   ├── book-for-patient.tsx # recepción agenda por un paciente, con los mismos pasos
 │   ├── booking-steps.tsx  # agendar paso a paso: servicio, médico y fecha, horario; para pacientes y recepción
 │   ├── clinical-note-list.tsx # las notas clínicas, sus correcciones y versiones anteriores; quien las escribió las corrige en un diálogo
@@ -227,14 +229,15 @@ src/
 │   ├── main-nav.tsx       # las secciones públicas del sitio, marcando la actual
 │   ├── medical-history-details.tsx # los antecedentes médicos para leer, y cuándo y quién los cambió
 │   ├── medical-history-form.tsx # el médico tratante cambia los antecedentes médicos
+│   ├── my-files.tsx       # los archivos del propio paciente, para subir y descargar, detrás de requireSession
 │   ├── my-medical-history.tsx # los antecedentes médicos del propio paciente, detrás de requireSession
 │   ├── my-appointments.tsx # citas próximas y anteriores, el historial por páginas
 │   ├── new-patient-form.tsx # registra a un paciente sin cuenta y abre su ficha
 │   ├── new-patient.tsx    # el formulario de registro, detrás de requireSession
 │   ├── pagination.tsx     # enlaces a la página anterior y la siguiente, en la URL
-│   ├── patient-file.tsx   # la ficha de un paciente para recepción: datos y citas
+│   ├── patient-file.tsx   # la ficha de un paciente para recepción: datos, citas y los archivos que sube
 │   ├── new-note-form.tsx  # una nota clínica nueva, para una de las citas del médico con el paciente o para ninguna
-│   ├── patient-record.tsx # el expediente de un paciente para el médico que lo atiende: antecedentes y notas clínicas
+│   ├── patient-record.tsx # el expediente de un paciente para el médico que lo atiende: antecedentes, notas clínicas y archivos
 │   ├── patient-search.tsx # la búsqueda de pacientes de recepción: por nombre o teléfono, en la URL
 │   ├── profile-details.tsx # el perfil del paciente, leído en el servidor detrás de requireSession
 │   ├── profile-form.tsx   # cambia el perfil y las preferencias de recordatorios
@@ -290,10 +293,12 @@ src/
 │   ├── use-focus-first-invalid.ts # mueve el foco al primer campo con error
 │   └── use-hydrated.ts    # si React ya hidrató la página
 ├── medical-records/
+│   ├── attachment-rules.ts # las reglas de la API para un archivo, revisadas antes de enviar, y los archivos en palabras
+│   ├── attachments.ts     # getAttachments(): los archivos de un paciente, por páginas, leídos en el servidor
 │   ├── clinical-notes.ts  # getClinicalNotes(): las notas clínicas de un paciente, por páginas, leídas en el servidor
 │   ├── medical-history.ts # getMedicalHistory(): los antecedentes médicos de un paciente, leídos en el servidor
 │   ├── note-rules.ts      # los apartados sin los que no puede ir una nota (ni su corrección), revisados antes de enviar
-│   └── types.ts           # MedicalHistory y sus campos, y las notas clínicas en formato SOAP con sus correcciones
+│   └── types.ts           # MedicalHistory y sus campos, las notas clínicas en formato SOAP con sus correcciones, y los archivos
 ├── patients/
 │   ├── access-log.ts      # getMyAccessLog(): quién abrió el expediente del paciente, leído en el servidor
 │   ├── profile.ts         # getMyProfile(): el perfil del paciente, leído en el servidor
@@ -304,6 +309,7 @@ src/
 ├── store/
 │   ├── api-health-saga.ts # revisa la API cada minuto, espera más tras fallas, se pausa en pestañas ocultas
 │   ├── agenda-slice.ts    # los cambios desde la agenda, con el thunk setAppointmentStatus
+│   ├── attachments-slice.ts # subir, revisar y anular archivos, con los thunks uploadAttachment, reviewAttachment y voidAttachment
 │   ├── api-status-slice.ts # si la API responde, con el thunk checkApiHealth
 │   ├── appointment-changes-slice.ts # confirmar y cancelar, con sus thunks
 │   ├── booking-slice.ts   # agendar una cita, con el thunk bookAppointment
@@ -356,7 +362,7 @@ Están escritas en inglés, como el código.
 7. ~~Área del paciente: perfil, reservas, mis citas, registro de accesos~~ ✅
 8. ~~Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día~~ ✅
 9. ~~Área del médico: agenda, horario y días libres, asistencia~~ ✅
-10. Expediente clínico: antecedentes, notas clínicas, archivos
+10. ~~Expediente clínico: antecedentes, notas clínicas, archivos~~ ✅
 11. Chat en tiempo real
 12. Administración: usuarios, servicios, médicos y registro de auditoría
 13. Despliegue

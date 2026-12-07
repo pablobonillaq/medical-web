@@ -63,6 +63,32 @@ describe('Pagination', () => {
     )
   })
 
+  it('names its page in the query as asked, when a page has more than one list', () => {
+    render(
+      <Pagination
+        path="/es/doctor/patients/patient-1"
+        query={{ page: '2' }}
+        param="files"
+        label="Páginas de los archivos"
+        page={2}
+        pageSize={10}
+        total={30}
+        previous="Más recientes"
+        next="Más antiguos"
+        pageOf="Página {page} de {pages}"
+      />,
+    )
+
+    expect(screen.getByRole('link', { name: 'Más recientes' })).toHaveAttribute(
+      'href',
+      '/es/doctor/patients/patient-1?page=2',
+    )
+    expect(screen.getByRole('link', { name: 'Más antiguos' })).toHaveAttribute(
+      'href',
+      '/es/doctor/patients/patient-1?page=2&files=3',
+    )
+  })
+
   it('shows nothing when everything fits on one page', () => {
     const { container } = pagination(1, 10)
 

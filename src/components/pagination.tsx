@@ -10,6 +10,8 @@ type PaginationProps = {
   path: string
   // The rest of the query, kept on every page, e.g. { search: 'ortega' }
   query?: Record<string, string>
+  // The name of the page in the query, when a page has more than one list: ?page= by default
+  param?: string
   // Names the navigation for screen readers: "Páginas de tus citas anteriores"
   label: string
   page: number
@@ -26,6 +28,7 @@ type PaginationProps = {
 export function Pagination({
   path,
   query,
+  param = 'page',
   label,
   page,
   pageSize,
@@ -40,7 +43,7 @@ export function Pagination({
   // The first page has no ?page=, so its address is the same as the page without it
   const href = (to: number) => {
     const params = new URLSearchParams(query)
-    if (to > 1) params.set('page', String(to))
+    if (to > 1) if (to > 1) params.set(param, String(to))
     return params.size > 0 ? `${path}?${params}` : path
   }
   const link = buttonVariants({ variant: 'secondary', size: 'sm' })

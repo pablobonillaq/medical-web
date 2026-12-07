@@ -31,12 +31,20 @@ export default async function ProfilePage() {
           {profilePage.medicalRecord}
         </h2>
         <p className="text-muted-foreground">{profilePage.medicalRecordIntro}</p>
-        <Link
-          href={`/${locale}/profile/medical-history`}
-          className={buttonVariants({ variant: 'secondary', className: 'self-start' })}
-        >
-          {profilePage.medicalHistory}
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href={`/${locale}/profile/medical-history`}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            {profilePage.medicalHistory}
+          </Link>
+          <Link
+            href={`/${locale}/profile/files`}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            {profilePage.files}
+          </Link>
+        </div>
       </section>
       <section aria-labelledby="profile-privacy" className="mt-6 flex flex-col gap-3">
         <h2 id="profile-privacy" className="text-xl font-semibold tracking-tight">

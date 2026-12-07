@@ -1,6 +1,6 @@
 import { testAppointment } from '@mocks/appointments'
 import { testDoctors } from '@mocks/catalog'
-import { testNotePage } from '@mocks/medical-records'
+import { testAttachmentPage, testNotePage } from '@mocks/medical-records'
 import { server } from '@mocks/node'
 import { fakeToken, testUsers } from '@mocks/session'
 import { render, screen, within } from '@testing-library/react'
@@ -108,6 +108,8 @@ const record = (id = patient.id, query: Record<string, string> = {}) =>
     labels: es.patientRecordPage,
     fields: es.medicalHistory,
     notesLabels: es.clinicalNotes,
+    filesLabels: es.attachments,
+    roles: es.account.roles,
     params: Promise.resolve({ id }),
     searchParams: Promise.resolve(query),
   })
@@ -249,6 +251,61 @@ describe('PatientRecord', () => {
     )
   })
 
+  it('shows every file, the voided ones too, to download, review and void', async () => {
+    appointmentsWith()
+    let asked: URLSearchParams | undefined
+    server.use(
+      http.get('http://localhost:3000/patients/:id/attachments', ({ request }) => {
+        asked = new URL(request.url).searchParams
+        return HttpResponse.json(testAttachmentPage)
+      }),
+    )
+
+    await renderRecord()
+
+    expect(asked?.get('includeVoided')).toBe('true')
+    expect(asked?.get('pageSize')).toBe('10')
+    const files = screen.getByRole('region', { name: 'Archivos del expediente' })
+    const [pending, reviewed] = within(files).getAllByRole('listitem')
+    expect(pending).toHaveTextContent('biometria.pdf')
+    expect(pending).toHaveTextContent('Por revisar')
+    expect(pending).toHaveTextContent('Subido por Paciente')
+    expect(within(pending).getByRole('link', { name: 'Descargar biometria.pdf' })).toHaveAttribute(
+      'href',
+      `/api/patients/${patient.id}/attachments/${testAttachmentPage.attachments[0].id}/download`,
+    )
+    expect(
+      within(pending).getByRole('button', { name: 'Marcar como revisado biometria.pdf' }),
+    ).toBeInTheDocument()
+    expect(reviewed).toHaveTextContent('Subido por Luis Ruiz')
+    expect(within(reviewed).queryByRole('button', { name: /^Marcar/ })).not.toBeInTheDocument()
+    expect(within(reviewed).getByRole('button', { name: /^Anular/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Subir un archivo' })).toBeInTheDocument()
+  })
+
+  it('keeps the page of each list when going through the other', async () => {
+    appointmentsWith()
+    notesAnswer({ ...testNotePage, page: 2, total: 25 })
+    server.use(
+      http.get('http://localhost:3000/patients/:id/attachments', () =>
+        HttpResponse.json({ ...testAttachmentPage, page: 2, total: 25 }),
+      ),
+    )
+
+    await renderRecord({ page: '2', files: '2' })
+
+    const notePages = screen.getByRole('navigation', { name: 'Páginas de las notas' })
+    expect(within(notePages).getByRole('link', { name: 'Más antiguas' })).toHaveAttribute(
+      'href',
+      `/es/doctor/patients/${patient.id}?files=2&page=3`,
+    )
+    const filePages = screen.getByRole('navigation', { name: 'Páginas de los archivos' })
+    expect(within(filePages).getByRole('link', { name: 'Más recientes' })).toHaveAttribute(
+      'href',
+      `/es/doctor/patients/${patient.id}?page=2`,
+    )
+  })
+
   it.each([
     ['a patient the doctor has never seen', () => appointmentsWith([])],
     [
@@ -281,6 +338,7 @@ describe('PatientRecord', () => {
     ['the appointments', 'http://localhost:3000/appointments'],
     ['the history', 'http://localhost:3000/patients/:id/medical-history'],
     ['the notes', 'http://localhost:3000/patients/:id/notes'],
+    ['the files', 'http://localhost:3000/patients/:id/attachments'],
   ])("says so when %s can't be read", async (_, path) => {
     appointmentsWith()
     server.use(http.get(path, () => HttpResponse.json({}, { status: 500 })))

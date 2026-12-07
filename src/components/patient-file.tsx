@@ -10,22 +10,30 @@ import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import { clinicDate } from '@/config/clinic'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/es'
+import { attachmentItems } from '@/medical-records/attachment-rules'
+import { getAttachments } from '@/medical-records/attachments'
+import type { AttachmentPage } from '@/medical-records/types'
 import { getPatient } from '@/patients/patient'
 import type { StaffPatient } from '@/patients/types'
 import { AppointmentList } from './appointment-list'
+import { AttachmentList } from './attachment-list'
+import { AttachmentUploadForm } from './attachment-upload-form'
 import { Pagination, pageParam } from './pagination'
 
 type PatientFileProps = {
   locale: Locale
   labels: Dictionary['patientPage']
   statuses: Dictionary['appointmentPage']['statuses']
+  files: Dictionary['attachments']
+  roles: Dictionary['account']['roles']
   params: Promise<{ id: string }>
-  // ?page= is the page of the past appointments
+  // ?page= is the page of the past appointments, and ?files= the page of the files
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 const UPCOMING_PAGE_SIZE = 100
 export const PAST_PAGE_SIZE = 10
+export const FRONT_DESK_FILES_PAGE_SIZE = 10
 
 // Whole years from "1958-03-14" to "2026-11-26", both dates without time
 const yearsBetween = (from: string, to: string) => {
@@ -33,20 +41,25 @@ const yearsBetween = (from: string, to: string) => {
   return to.slice(5) < from.slice(5) ? years - 1 : years
 }
 
-// A patient's file for the front desk: who they are, how to reach them, and their appointments,
-// the upcoming ones and the past ones page by page. Read on the server with the staff member's
-// session; an id that is no patient's is a 404. It reads the URL and the session, so the page
-// puts it behind <Suspense>
+// A patient's file for the front desk: who they are, how to reach them, their appointments, the
+// upcoming ones and the past ones page by page, and the files the front desk uploads to their
+// record (it never opens them). Read on the server with the staff member's session; an id that
+// is no patient's is a 404. It reads the URL and the session, so the page puts it behind
+// <Suspense>
 export async function PatientFile({
   locale,
   labels,
   statuses,
+  files,
+  roles,
   params,
   searchParams,
 }: PatientFileProps) {
   const { id } = await params
   await requireSession({ path: `/front-desk/patients/${id}`, roles: ['employee'] })
-  const pastPage = pageParam((await searchParams).page)
+  const query = await searchParams
+  const pastPage = pageParam(query.page)
+  const filesPage = pageParam(query.files)
 
   const unavailable = (
     <Alert variant="warning" title={labels.unavailableTitle}>
@@ -65,10 +78,13 @@ export async function PatientFile({
   const now = new Date()
   let upcoming: AppointmentPage
   let past: AppointmentPage
+  let uploaded: AttachmentPage
   try {
-    ;[upcoming, past] = await Promise.all([
+    ;[upcoming, past, uploaded] = await Promise.all([
       getPatientAppointments(id, { when: 'upcoming', pageSize: UPCOMING_PAGE_SIZE, now }),
       getPatientAppointments(id, { when: 'past', page: pastPage, pageSize: PAST_PAGE_SIZE, now }),
+      // The API answers the front desk with the files it uploaded itself
+      getAttachments(id, { page: filesPage, pageSize: FRONT_DESK_FILES_PAGE_SIZE }),
     ])
   } catch {
     return unavailable
@@ -148,6 +164,7 @@ export async function PatientFile({
         )}
         <Pagination
           path={`/${locale}/front-desk/patients/${id}`}
+          query={filesPage > 1 ? { files: String(filesPage) } : undefined}
           label={labels.pagination}
           page={pastPage}
           pageSize={PAST_PAGE_SIZE}
@@ -157,7 +174,36 @@ export async function PatientFile({
           pageOf={labels.pageOf}
         />
       </section>
-
+      <section aria-labelledby="patient-files" className="flex flex-col gap-4">
+        <h2 id="patient-files" className={heading}>
+          {files.title}
+        </h2>
+        <p className="text-muted-foreground">{files.introFrontDesk}</p>
+        <AttachmentUploadForm patientId={id} labels={files} />
+        <AttachmentList
+          patientId={id}
+          items={attachmentItems(uploaded.attachments, {
+            locale,
+            labels: files,
+            roles,
+            viewer: 'employee',
+          })}
+          none={files.noneFrontDesk}
+          labels={files}
+        />
+        <Pagination
+          path={`/${locale}/front-desk/patients/${id}`}
+          query={pastPage > 1 ? { page: String(pastPage) } : undefined}
+          param="files"
+          label={files.pagination}
+          page={filesPage}
+          pageSize={FRONT_DESK_FILES_PAGE_SIZE}
+          total={uploaded.total}
+          previous={files.newer}
+          next={files.older}
+          pageOf={files.pageOf}
+        />
+      </section>
       <Link
         href={`/${locale}/front-desk/patients`}
         className={buttonVariants({ variant: 'secondary', className: 'self-start' })}

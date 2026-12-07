@@ -7,7 +7,7 @@ import { getDictionary, getLocale } from '@/i18n/dictionaries'
 export const instant = false
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { patientPage } = await getDictionary()
+  const { patientPage, appointmentPage, attachments, account } = await getDictionary()
   return { title: patientPage.title }
 }
 
@@ -18,7 +18,7 @@ export default async function PatientPage({
   searchParams,
 }: PageProps<'/[lang]/front-desk/patients/[id]'>) {
   const locale = await getLocale()
-  const { patientPage, appointmentPage } = await getDictionary()
+  const { patientPage, appointmentPage, attachments, account } = await getDictionary()
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-16">
@@ -28,6 +28,8 @@ export default async function PatientPage({
           locale={locale}
           labels={patientPage}
           statuses={appointmentPage.statuses}
+          files={attachments}
+          roles={account.roles}
           params={params}
           searchParams={searchParams}
         />

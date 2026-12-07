@@ -1,4 +1,5 @@
 import { server } from '@mocks/node'
+import { fetchUploads } from '@mocks/uploads'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { ApiError, apiRequest } from './client'
@@ -51,6 +52,23 @@ describe('apiRequest', () => {
       contentType: 'application/json',
       custom: 'abc',
     })
+  })
+
+  it('hands a FormData to fetch as it is, for it to send as multipart/form-data', async () => {
+    const sent = fetchUploads(() => HttpResponse.json({ ok: true }, { status: 201 }))
+    const body = new FormData()
+    body.set('file', new File(['%PDF-1.7'], 'estudio.pdf', { type: 'application/pdf' }))
+
+    await expect(
+      apiRequest('/patients/patient-1/attachments', { method: 'POST', body }),
+    ).resolves.toEqual({ ok: true })
+
+    expect(sent).toHaveLength(1)
+    expect(sent[0].path).toBe('/api/patients/patient-1/attachments')
+    expect(sent[0].body).toBe(body)
+    // fetch sets the multipart Content-Type itself, with the boundary between the parts
+    expect(sent[0].headers.has('content-type')).toBe(false)
+    expect(sent[0].headers.get('accept')).toBe('application/json')
   })
 
   it('gives back undefined for an answer without a body', async () => {

@@ -7,12 +7,18 @@ import { http, HttpResponse } from 'msw/http'
 import { cookies, headers } from 'next/headers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Appointment } from '@/appointments/types'
+import { ToastProvider } from '@/components/ui/toast'
 import { es } from '@/i18n/dictionaries/es'
+import { StoreProvider } from '@/store/store-provider'
 import { PAST_PAGE_SIZE, PatientFile, PatientFileFallback } from './patient-file'
 
-// Outside a Next.js request: the session and the language of the URL are set by hand
+// Outside a Next.js request: the session, the language of the URL and the router are set by hand
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 vi.mock('next/root-params', () => ({ lang: vi.fn(async () => 'es') }))
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => {} }),
+}))
 
 const signedIn = (user: (typeof testUsers)[keyof typeof testUsers] | null) => {
   const token = user && fakeToken({ sub: user.id, exp: Date.now() / 1000 + 3600 })
@@ -74,9 +80,19 @@ const file = (id = testWalkIn.id, query: Record<string, string> = {}) =>
     locale: 'es',
     labels: es.patientPage,
     statuses: es.appointmentPage.statuses,
+    files: es.attachments,
+    roles: es.account.roles,
     params: Promise.resolve({ id }),
     searchParams: Promise.resolve(query),
   })
+
+// The file has forms that change things: the store and the toasts are there, as on the page
+const renderFile = async (id?: string, query?: Record<string, string>) =>
+  render(
+    <StoreProvider>
+      <ToastProvider>{await file(id, query)}</ToastProvider>
+    </StoreProvider>,
+  )
 
 // What the file says next to a term: "Teléfono", "Recordatorios"
 const detail = (term: string) => screen.getByText(term).nextElementSibling
@@ -85,7 +101,7 @@ describe('PatientFile', () => {
   it('shows who the patient is and how to reach them', async () => {
     appointments([], [])
 
-    render(await file())
+    await renderFile()
 
     expect(screen.getByRole('region', { name: 'Ramón Ortega Salas' })).toBeInTheDocument()
     expect(detail('Fecha de nacimiento')).toHaveTextContent('14 de marzo de 1958 (68 años)')
@@ -118,7 +134,7 @@ describe('PatientFile', () => {
       ),
     )
 
-    render(await file(testProfile.id))
+    await renderFile(testProfile.id)
 
     expect(detail('Cuenta en línea')).toHaveTextContent('paciente@test.com')
     expect(detail('Correo para recordatorios')).toHaveTextContent('luz.trabajo@test.com')
@@ -133,7 +149,7 @@ describe('PatientFile', () => {
       ),
     )
 
-    render(await file())
+    await renderFile()
 
     expect(detail('Fecha de nacimiento')).toHaveTextContent('(1 año)')
   })
@@ -141,7 +157,7 @@ describe('PatientFile', () => {
   it("lists the patient's upcoming and past appointments", async () => {
     const asked = appointments([testAppointment], [past])
 
-    render(await file())
+    await renderFile()
 
     expect(asked.map((query) => query.get('patientId'))).toEqual([testWalkIn.id, testWalkIn.id])
     const upcoming = screen.getByRole('region', { name: 'Próximas citas' })
@@ -156,7 +172,7 @@ describe('PatientFile', () => {
   it('says so when there are no appointments, and pages through the past ones', async () => {
     const asked = appointments([], [past], PAST_PAGE_SIZE * 2)
 
-    render(await file(testWalkIn.id, { page: '2' }))
+    await renderFile(testWalkIn.id, { page: '2' })
 
     expect(screen.getByText('No tiene citas próximas.')).toBeInTheDocument()
     expect(asked.find((query) => query.has('to'))?.get('page')).toBe('2')
@@ -170,9 +186,49 @@ describe('PatientFile', () => {
   it('says so when there are no past appointments', async () => {
     appointments([testAppointment], [])
 
-    render(await file())
+    await renderFile()
 
     expect(screen.getByText('No tiene citas anteriores.')).toBeInTheDocument()
+  })
+
+  it('shows the files the front desk uploaded, to upload more but never to open them', async () => {
+    appointments([], [])
+
+    await renderFile()
+
+    const files = screen.getByRole('region', { name: 'Archivos' })
+    expect(within(files).getByLabelText(/^Archivo/)).toHaveAttribute('type', 'file')
+    expect(within(files).getByText('biometria.pdf')).toBeInTheDocument()
+    expect(within(files).queryByRole('link', { name: /^Descargar/ })).not.toBeInTheDocument()
+    expect(within(files).queryByRole('button', { name: /^Anular/ })).not.toBeInTheDocument()
+  })
+
+  it('says so when the front desk has uploaded no files, and keeps the pages of both lists', async () => {
+    appointments([], [past], 25)
+    let asked: URLSearchParams | undefined
+    server.use(
+      http.get('http://localhost:3000/patients/:id/attachments', ({ request }) => {
+        asked = new URL(request.url).searchParams
+        return HttpResponse.json({ attachments: [], page: 3, pageSize: 10, total: 30 })
+      }),
+    )
+
+    await renderFile(testWalkIn.id, { page: '2', files: '3' })
+
+    expect(asked?.get('page')).toBe('3')
+    expect(
+      screen.getByText('Recepción no ha subido archivos de este paciente.'),
+    ).toBeInTheDocument()
+    const filePages = screen.getByRole('navigation', { name: 'Páginas de los archivos' })
+    expect(within(filePages).getByRole('link', { name: 'Más recientes' })).toHaveAttribute(
+      'href',
+      `/es/front-desk/patients/${testWalkIn.id}?page=2&files=2`,
+    )
+    const pastPages = screen.getByRole('navigation', { name: 'Páginas de las citas anteriores' })
+    expect(within(pastPages).getByRole('link', { name: 'Más antiguas' })).toHaveAttribute(
+      'href',
+      `/es/front-desk/patients/${testWalkIn.id}?files=3&page=3`,
+    )
   })
 
   it('answers 404 to an id that is no patient, without asking for appointments', async () => {
@@ -186,11 +242,12 @@ describe('PatientFile', () => {
   it.each([
     ['the patient', '*/patients/:id'],
     ['the appointments', '*/appointments'],
+    ['the files', '*/patients/:id/attachments'],
   ])('explains that the file could not be loaded when %s fail', async (_, path) => {
     appointments([], [])
     server.use(http.get(path, () => HttpResponse.error()))
 
-    render(await file())
+    await renderFile()
 
     expect(screen.getByText('No pudimos cargar la ficha')).toBeInTheDocument()
   })

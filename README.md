@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 9 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area); Phase 10 (medical records) in progress: the medical history and the clinical notes done.
+> **Status:** in development. Phases 1 to 10 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records).
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -21,7 +21,7 @@ Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appo
 - [x] Patients: book, cancel, reschedule and confirm appointments; see who opened their record
 - [x] Front desk: patient search, walk-in patients, booking for a patient, daily agenda
 - [x] Doctors: agenda, weekly schedule and time off, attendance
-- [ ] Medical records: history, SOAP notes with amendments, files
+- [x] Medical records: history, SOAP notes with amendments, files
 - [ ] Real-time chat between patients and the front desk
 - [ ] Admin: users, services, doctors and audit log
 - [ ] Accessibility: WCAG 2.2 AA as the target (see [Accessibility](#accessibility))
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history and the clinical notes)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -202,7 +202,7 @@ src/
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
-│       ├── profile/       # the patient's profile, their medical history (medical-history/) and who opened their record (access-log/), patients only
+│       ├── profile/       # the patient's profile, their medical history (medical-history/), their files (files/) and who opened their record (access-log/), patients only
 │       ├── register/      # patient sign-up page
 │       ├── doctors/       # the clinic's doctors, filtered by service (public)
 │       ├── services/      # the clinic's services (public)
@@ -219,6 +219,8 @@ src/
 │   ├── appointment-list.tsx # appointments as cards: date and time, service, doctor, status
 │   ├── appointment-details.tsx # one appointment of the patient, in the clinic's time
 │   ├── appointment-status-badge.tsx # an appointment's status, in words and color
+│   ├── attachment-list.tsx # the files of a record: download, review, and void after a dialog
+│   ├── attachment-upload-form.tsx # uploads a PDF or an image to a record, with its type
 │   ├── book-for-patient.tsx # the front desk books for a patient, with the same steps
 │   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
 │   ├── clinical-note-list.tsx # the clinical notes, their corrections and earlier versions; their author corrects them in a dialog
@@ -227,14 +229,15 @@ src/
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one
 │   ├── medical-history-details.tsx # the medical history to read, and when and by whom it changed
 │   ├── medical-history-form.tsx # the treating doctor changes the medical history
+│   ├── my-files.tsx       # the patient's own files, to upload and download, behind requireSession
 │   ├── my-medical-history.tsx # the patient's own medical history, behind requireSession
 │   ├── my-appointments.tsx # upcoming and past appointments, the history page by page
 │   ├── new-patient-form.tsx # registers a patient without an account, then opens their file
 │   ├── new-patient.tsx    # the registration form, behind requireSession
 │   ├── pagination.tsx     # links to the page before and after, in the URL
-│   ├── patient-file.tsx   # a patient's file for the front desk: details and appointments
+│   ├── patient-file.tsx   # a patient's file for the front desk: details, appointments and the files it uploads
 │   ├── new-note-form.tsx  # a new clinical note, for one of the doctor's appointments with the patient or for none
-│   ├── patient-record.tsx # a patient's medical record for the doctor who treats them: history and clinical notes
+│   ├── patient-record.tsx # a patient's medical record for the doctor who treats them: history, clinical notes and files
 │   ├── patient-search.tsx # the front desk's patient search: by name or phone, in the URL
 │   ├── profile-details.tsx # the patient's profile, read on the server behind requireSession
 │   ├── profile-form.tsx   # changes the profile and the reminder preferences
@@ -290,10 +293,12 @@ src/
 │   ├── use-focus-first-invalid.ts # moves the focus to the first field with an error
 │   └── use-hydrated.ts    # whether React has hydrated the page yet
 ├── medical-records/
+│   ├── attachment-rules.ts # the API's rules for a file, checked before sending, and the files in words
+│   ├── attachments.ts     # getAttachments(): a patient's files, page by page, read on the server
 │   ├── clinical-notes.ts  # getClinicalNotes(): a patient's clinical notes, page by page, read on the server
 │   ├── medical-history.ts # getMedicalHistory(): a patient's medical history, read on the server
 │   ├── note-rules.ts      # the parts a note (and its correction) can't go without, checked before sending
-│   └── types.ts           # MedicalHistory and its fields, and the clinical notes in SOAP format with their corrections
+│   └── types.ts           # MedicalHistory and its fields, the clinical notes in SOAP format with their corrections, and the files
 ├── patients/
 │   ├── access-log.ts      # getMyAccessLog(): who opened the patient's record, read on the server
 │   ├── profile.ts         # getMyProfile(): the patient's own profile, read on the server
@@ -304,6 +309,7 @@ src/
 ├── store/
 │   ├── api-health-saga.ts # checks the API every minute, backs off on failures, pauses in hidden tabs
 │   ├── agenda-slice.ts    # changes from the agenda, with the setAppointmentStatus thunk
+│   ├── attachments-slice.ts # uploading, reviewing and voiding files, with the uploadAttachment, reviewAttachment and voidAttachment thunks
 │   ├── api-status-slice.ts # whether the API answers, with the checkApiHealth thunk
 │   ├── appointment-changes-slice.ts # confirming and cancelling, with their thunks
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
@@ -354,7 +360,7 @@ vitest.config.mts          # unit tests and the 100% coverage threshold
 7. ~~Patient area: profile, booking, my appointments, access log~~ ✅
 8. ~~Front desk: patient search, walk-in patients, booking for a patient, daily agenda~~ ✅
 9. ~~Doctor area: agenda, schedule and time off, attendance~~ ✅
-10. Medical records: history, clinical notes, files
+10. ~~Medical records: history, clinical notes, files~~ ✅
 11. Real-time chat
 12. Admin: users, services, doctors and audit log
 13. Deployment

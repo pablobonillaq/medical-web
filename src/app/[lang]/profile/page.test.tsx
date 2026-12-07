@@ -21,7 +21,7 @@ describe('ProfilePage', () => {
     expect(container.querySelector('[aria-busy="true"]')?.textContent).toBe('Loading your profile…')
   })
 
-  it('links to the medical history', async () => {
+  it('links to the medical history and the files', async () => {
     vi.mocked(lang).mockResolvedValue('es')
     const container = document.createElement('div')
 
@@ -30,6 +30,9 @@ describe('ProfilePage', () => {
     const link = container.querySelector('a[href="/es/profile/medical-history"]')
     expect(link?.textContent).toBe('Ver mis antecedentes médicos')
     expect(link?.closest('section')?.querySelector('h2')?.textContent).toBe('Mi expediente')
+    const files = container.querySelector('a[href="/es/profile/files"]')
+    expect(files?.textContent).toBe('Ver mis archivos')
+    expect(files?.closest('section')).toBe(link?.closest('section'))
   })
 
   it('links to who opened the record', async () => {

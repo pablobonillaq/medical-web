@@ -2,7 +2,13 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testMedicalHistory, testNotePage, testNotes } from './medical-records'
+import {
+  testAttachmentPage,
+  testAttachments,
+  testMedicalHistory,
+  testNotePage,
+  testNotes,
+} from './medical-records'
 
 // The default answers of the fake API, shaped like the real Express API. A test that needs
 // another answer replaces one with server.use(...) for that test only.
@@ -106,6 +112,17 @@ export const handlers = [
       { status: 201 },
     )
   }),
+  // A patient's files, read on the server, and the uploads and changes the browser sends
+  http.get('*/patients/:id/attachments', () => HttpResponse.json(testAttachmentPage)),
+  http.post('*/api/patients/:id/attachments', () =>
+    HttpResponse.json({ attachment: testAttachments[0] }, { status: 201 }),
+  ),
+  http.post('*/api/patients/:id/attachments/:attachmentId/review', () =>
+    HttpResponse.json({ attachment: { ...testAttachments[0], status: 'reviewed' } }),
+  ),
+  http.post('*/api/patients/:id/attachments/:attachmentId/void', () =>
+    HttpResponse.json({ attachment: { ...testAttachments[0], status: 'voided' } }),
+  ),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser
   http.get('*/availability', () => HttpResponse.json(testAvailability)),
