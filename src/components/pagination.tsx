@@ -43,7 +43,7 @@ export function Pagination({
   // The first page has no ?page=, so its address is the same as the page without it
   const href = (to: number) => {
     const params = new URLSearchParams(query)
-    if (to > 1) if (to > 1) params.set(param, String(to))
+    if (to > 1) params.set(param, String(to))
     return params.size > 0 ? `${path}?${params}` : path
   }
   const link = buttonVariants({ variant: 'secondary', size: 'sm' })

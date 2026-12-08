@@ -7,7 +7,7 @@ import { getDictionary, getLocale } from '@/i18n/dictionaries'
 export const instant = false
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { patientPage, appointmentPage, attachments, account } = await getDictionary()
+  const { patientPage } = await getDictionary()
   return { title: patientPage.title }
 }
 
