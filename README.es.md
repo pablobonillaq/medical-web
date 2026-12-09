@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 10 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico). Fase 11 (chat con recepción) en curso.
+> **Estado:** en desarrollo. Fases 1 a 11 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -22,7 +22,7 @@ Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agen
 - [x] Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día
 - [x] Médicos: agenda, horario semanal y días libres, asistencia
 - [x] Expediente clínico: antecedentes, notas SOAP con correcciones, archivos
-- [ ] Chat en tiempo real entre pacientes y recepción
+- [x] Chat en tiempo real entre pacientes y recepción, con lo que hay sin leer en el encabezado
 - [ ] Administración: usuarios, servicios, médicos y registro de auditoría
 - [ ] Accesibilidad: con WCAG 2.2 AA como meta (ver [Accesibilidad](#accesibilidad))
 
@@ -32,6 +32,7 @@ Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agen
 - **Estilos:** Tailwind CSS 4, con tokens de diseño en variables CSS
 - **Idiomas:** rutas internacionalizadas de Next.js (`app/[lang]`, `next/root-params`, Proxy) y diccionarios tipados, sin librería de i18n
 - **Estado:** Redux Toolkit (un store por carga de página, hooks tipados, thunks) y redux-saga para los flujos de larga duración
+- **Tiempo real:** Socket.IO (socket.io-client), por el mismo origen que la app, con la cookie de sesión
 - **Validación:** Zod
 - **Pruebas:** Vitest, Testing Library, MSW (API simulada), redux-saga-test-plan y cobertura con V8; Playwright con axe en Chromium, Firefox, WebKit y una vista de celular; Lighthouse CI
 - **Calidad de código:** ESLint y Prettier
@@ -162,7 +163,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -187,6 +188,7 @@ src/
 ├── chat/
 │   ├── format.ts          # la fecha y hora de un mensaje, en la clínica y en cada idioma
 │   ├── server.ts          # getMyConversation(), getConversations(), getConversation() y getLatestMessages(): la conversación del paciente, la bandeja de recepción, una conversación y sus últimos mensajes, en el servidor
+│   ├── socket.ts          # createChatSocket(): la conexión en vivo con la API, por /api/socket.io, y sus eventos tipados
 │   └── types.ts           # Conversation, ConversationPage, ChatMessage y MessagePage, y los límites de la API
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() y getSchedule(): el perfil y la semana del médico con sesión, en el servidor
@@ -228,7 +230,9 @@ src/
 │   ├── attachment-upload-form.tsx # sube un PDF o una imagen a un expediente, con su tipo
 │   ├── book-for-patient.tsx # recepción agenda por un paciente, con los mismos pasos
 │   ├── booking-steps.tsx  # agendar paso a paso: servicio, médico y fecha, horario; para pacientes y recepción
-│   ├── chat-thread.tsx    # una conversación: los mensajes como registro (role="log"), los anteriores a pedido y el formulario para escribir
+│   ├── chat-connection.tsx # abre la conexión en vivo del chat para un paciente o recepción, y la cierra al salir
+│   ├── chat-thread.tsx    # una conversación: los mensajes como registro (role="log"), los que llegan en vivo, los anteriores a pedido y el formulario para escribir
+│   ├── chat-updates-refresher.tsx # vuelve a leer la página cuando algo del chat cambia en vivo (la bandeja de recepción)
 │   ├── clinical-note-list.tsx # las notas clínicas, sus correcciones y versiones anteriores; quien las escribió las corrige en un diálogo
 │   ├── conversation-inbox.tsx # la bandeja de recepción: las conversaciones abiertas, cerradas o todas, con lo que tienen sin leer, por páginas
 │   ├── conversation-status-action.tsx # cierra o reabre una conversación
@@ -292,7 +296,7 @@ src/
 ├── config/
 │   ├── clinic.ts          # la zona horaria de la clínica, el plazo para agendar, su fecha de hoy y cuándo empieza un día ahí
 │   ├── env.ts             # variables de entorno validadas con Zod
-│   └── rewrites.ts        # reenvía /api/* a la API de Express
+│   └── rewrites.ts        # reenvía /api/* a la API de Express, y /api/socket.io a su Socket.IO
 ├── i18n/
 │   ├── config.ts          # idiomas disponibles, idioma por defecto y nombre de la cookie
 │   ├── dictionaries/      # textos por idioma (es es la referencia)
@@ -323,7 +327,8 @@ src/
 │   ├── api-status-slice.ts # si la API responde, con el thunk checkApiHealth
 │   ├── appointment-changes-slice.ts # confirmar y cancelar, con sus thunks
 │   ├── booking-slice.ts   # agendar una cita, con el thunk bookAppointment
-│   ├── chat-slice.ts      # enviar mensajes, cargar los anteriores y marcar como leída, y cerrar o reabrir una conversación, con los thunks sendChatMessage, loadOlderMessages, markConversationRead y setConversationStatus
+│   ├── chat-realtime-saga.ts # la conexión en vivo del chat: los mensajes nuevos y lo que hay sin leer, mientras la sesión está en la página
+│   ├── chat-slice.ts      # enviar mensajes, cargar los anteriores y marcar como leída, cerrar o reabrir una conversación y lo que llega en vivo, con los thunks sendChatMessage, loadOlderMessages, markConversationRead y setConversationStatus
 │   ├── hooks.ts           # useAppDispatch, useAppSelector y useAppStore tipados
 │   ├── patient-registration-slice.ts # registrar a un paciente, con el thunk registerPatient
 │   ├── clinical-notes-slice.ts # escribir y corregir notas clínicas, con los thunks createNote y amendNote
@@ -374,6 +379,6 @@ Están escritas en inglés, como el código.
 8. ~~Recepción: búsqueda de pacientes, pacientes sin cuenta, reservas para un paciente, agenda del día~~ ✅
 9. ~~Área del médico: agenda, horario y días libres, asistencia~~ ✅
 10. ~~Expediente clínico: antecedentes, notas clínicas, archivos~~ ✅
-11. Chat en tiempo real
+11. ~~Chat en tiempo real: el de los pacientes, la bandeja de recepción y Socket.IO~~ ✅
 12. Administración: usuarios, servicios, médicos y registro de auditoría
 13. Despliegue

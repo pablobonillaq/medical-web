@@ -3,11 +3,13 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { SessionUser } from '@/auth/types'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/es'
+import { selectUnreadTotal } from '@/store/chat-slice'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectSigningOut, signOut } from '@/store/session-slice'
 
@@ -26,6 +28,9 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
   const showToast = useToast()
   const signingOut = useAppSelector(selectSigningOut)
 
+  // Updated live by chatRealtimeSaga (see ChatConnection)
+  const unread = useAppSelector(selectUnreadTotal)
+
   const onSignOut = async () => {
     const result = await dispatch(signOut())
     if (signOut.fulfilled.match(result)) {
@@ -36,6 +41,22 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
       showToast({ title: labels.signOutFailed, variant: 'danger' })
     }
   }
+
+  // The link to the chat, with what is unread: "Mensajes 3", and screen readers hear "Mensajes 3
+  // sin leer". Spaces as text, inside the link: browsers and tests join the parts the same way
+  const messagesLink = (href: string) => (
+    <Link href={href} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+      {labels.messages}
+      {unread > 0 && (
+        <>
+          {' '}
+          <Badge variant="primary">
+            {unread} <VisuallyHidden>{labels.unread}</VisuallyHidden>
+          </Badge>
+        </>
+      )}
+    </Link>
+  )
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -66,12 +87,7 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
           >
             {labels.myAppointments}
           </Link>
-          <Link
-            href={`/${locale}/messages`}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-          >
-            {labels.messages}
-          </Link>
+          {messagesLink(`/${locale}/messages`)}
         </>
       )}
       {/* The front desk area: the day's agenda, the patients and their messages */}
@@ -89,12 +105,7 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
           >
             {labels.patients}
           </Link>
-          <Link
-            href={`/${locale}/front-desk/messages`}
-            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-          >
-            {labels.messages}
-          </Link>
+          {messagesLink(`/${locale}/front-desk/messages`)}
         </>
       )}
       {/* The doctor's area: their agenda, weekly schedule and time off */}

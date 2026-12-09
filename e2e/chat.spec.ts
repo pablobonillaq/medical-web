@@ -49,14 +49,16 @@ test('a patient writes to the front desk and reads the answer', async ({ page, r
 
   // The first message creates the conversation
   const sent = page.waitForResponse('**/api/conversations/me/messages')
-  await page.getByLabel(/^Mensaje/).fill('¿Puedo llegar 10 minutos tarde a mi cita?')
+  await page
+    .getByRole('textbox', { name: 'Mensaje' })
+    .fill('¿Puedo llegar 10 minutos tarde a mi cita?')
   await page.getByRole('button', { name: 'Enviar' }).click()
 
   const { conversation } = await (await sent).json()
   const thread = page.getByRole('log', { name: 'Conversación' })
   await expect(thread.getByRole('listitem')).toHaveCount(1)
   await expect(thread).toContainText('¿Puedo llegar 10 minutos tarde a mi cita?')
-  await expect(page.getByLabel(/^Mensaje/)).toHaveValue('')
+  await expect(page.getByRole('textbox', { name: 'Mensaje' })).toHaveValue('')
 
   // The front desk answers through the API (its inbox is the next part)
   await request.post('/api/auth/login', { data: EMPLOYEE })
@@ -94,7 +96,7 @@ test('the front desk answers a patient and closes the conversation', async ({ pa
   await expect(thread).toContainText('¿Tienen estacionamiento?')
 
   // The answer goes at the end, as the front desk's own
-  await page.getByLabel(/^Mensaje/).fill('Sí, en el sótano del edificio.')
+  await page.getByRole('textbox', { name: 'Mensaje' }).fill('Sí, en el sótano del edificio.')
   await page.getByRole('button', { name: 'Enviar' }).click()
 
   await expect(thread.getByRole('listitem')).toHaveCount(2)
@@ -115,4 +117,36 @@ test('the front desk answers a patient and closes the conversation', async ({ pa
   await expect(page.getByRole('row').filter({ hasText: `${lastName}, Luz` })).toContainText(
     'Al día',
   )
+})
+
+test('the answers arrive live, with what is unread in the header', async ({ page, request }) => {
+  await newPatient(page)
+  const sent = await page.request.post('/api/conversations/me/messages', {
+    data: { body: '¿Atienden los sábados?' },
+  })
+  const { conversation } = await sent.json()
+  await request.post('/api/auth/login', { data: EMPLOYEE })
+  const answer = (body: string) =>
+    request.post(`/api/conversations/${conversation.id}/messages`, { data: { body } })
+
+  // The front desk answers while the patient is on another page: the header says so
+  await answer('Sí, de 9 a 13 horas.')
+
+  const banner = page.getByRole('banner')
+  await banner.getByRole('link', { name: 'Mensajes 1 sin leer' }).click()
+
+  await expect(page).toHaveURL('/es/messages')
+  const thread = page.getByRole('log', { name: 'Conversación' })
+  await expect(thread).toContainText('Sí, de 9 a 13 horas.')
+  // Read now: nothing unread
+  await expect(banner.getByRole('link', { name: 'Mensajes', exact: true })).toBeVisible()
+
+  // Another answer while the conversation is open: it appears without reloading, already read
+  await answer('Lo esperamos.')
+
+  await expect(thread.getByRole('listitem')).toHaveCount(3)
+  await expect(thread.getByRole('listitem').last()).toContainText(/^Recepción · /)
+  await expect(thread.getByRole('listitem').last()).toContainText('Lo esperamos.')
+  await expect(banner.getByRole('link', { name: 'Mensajes', exact: true })).toBeVisible()
+  await expectNoAccessibilityViolations(page)
 })

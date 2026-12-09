@@ -4,6 +4,7 @@
 // real API. The accounts are fictitious, like the ones in medical-api/requests.http
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
+import { Server } from 'socket.io'
 
 const PORT = Number(process.env.FAKE_API_PORT ?? 3000)
 const SESSION_COOKIE = 'access_token'
@@ -876,8 +877,28 @@ const sendMessage = (conversation, user, body) => {
       ? { patientLastReadAt: createdAt, status: 'open' }
       : { clinicLastReadAt: createdAt },
   )
+  broadcast('message:new', conversation, { message })
   const side = user.role === 'patient' ? 'patient' : 'clinic'
   return { message, conversation: conversationResponse(conversation, side) }
+}
+
+// Live, as the API does (medical-api, realtime/chat-broadcast.ts): every front desk socket, and
+// the patient's own sockets, each side with its own unread count
+const STAFF_ROOM = 'staff'
+const userRoom = (userId) => `user:${userId}`
+const broadcast = (event, conversation, extra = {}) => {
+  io.to(STAFF_ROOM).emit(event, {
+    ...extra,
+    conversation: conversationResponse(conversation, 'clinic'),
+  })
+  const [patientUserId] =
+    [...profiles.entries()].find(([, { id }]) => id === conversation.patientId) ?? []
+  if (patientUserId) {
+    io.to(userRoom(patientUserId)).emit(event, {
+      ...extra,
+      conversation: conversationResponse(conversation, 'patient'),
+    })
+  }
 }
 
 // Routes with an id in the path: the handler gets it after the request
@@ -930,6 +951,7 @@ const routesWithId = [
       if (denied) return denied
       const readAt = conversation.lastMessageAt ?? new Date().toISOString()
       conversation[side === 'patient' ? 'patientLastReadAt' : 'clinicLastReadAt'] = readAt
+      broadcast('conversation:updated', conversation)
       return { status: 200, body: { conversation: conversationResponse(conversation, side) } }
     },
   },
@@ -948,6 +970,7 @@ const routesWithId = [
       }
       conversation.status = status
       conversation.updatedAt = new Date().toISOString()
+      broadcast('conversation:updated', conversation)
       return { status: 200, body: { conversation: conversationResponse(conversation, 'clinic') } }
     },
   },
@@ -1499,6 +1522,24 @@ const server = createServer(async (request, response) => {
   response.writeHead(status, { 'Content-Type': 'application/json', ...headers })
   // A download sends the file as it is; 204 No Content has no body
   response.end(file ?? (body === undefined ? undefined : JSON.stringify(body)))
+})
+
+// The chat's live connection, on /socket.io/ as in the API. It reads the same session cookie,
+// which Next.js forwards with the handshake; only patients and the front desk connect
+const io = new Server(server)
+io.use((socket, next) => {
+  const user = sessionUser(socket.request)
+  if (!user) return next(new Error('Authentication required'))
+  if (!['patient', 'employee'].includes(user.role)) {
+    return next(new Error('The chat is only available to patients and front desk staff'))
+  }
+  socket.data.user = user
+  next()
+})
+io.on('connection', (socket) => {
+  const { user } = socket.data
+  void socket.join(userRoom(user.id))
+  if (user.role === 'employee') void socket.join(STAFF_ROOM)
 })
 
 // Next.js forwards /api/* through a pool of open connections. Node closes an idle connection

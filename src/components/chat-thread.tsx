@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { messageTime } from '@/chat/format'
 import { MAX_MESSAGE_LENGTH, type ChatMessage, type Conversation } from '@/chat/types'
 import { Alert } from '@/components/ui/alert'
@@ -18,6 +18,7 @@ import {
   selectSendError,
   selectSending,
   sendChatMessage,
+  selectIncomingMessages,
 } from '@/store/chat-slice'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 
@@ -34,7 +35,8 @@ type ChatThreadProps = {
 }
 
 // A conversation between a patient and the front desk: the messages, the oldest first, the
-// earlier ones on demand, and a box to write. What is shown counts as read
+// earlier ones on demand, and a box to write. The messages that arrive live join them (see
+// chatRealtimeSaga). What is shown counts as read
 export function ChatThread({
   conversation,
   messages: latest,
@@ -48,6 +50,7 @@ export function ChatThread({
   const sendError = useAppSelector(selectSendError)
   const loadingOlder = useAppSelector(selectLoadingOlder)
   const olderError = useAppSelector(selectOlderError)
+  const incoming = useAppSelector(selectIncomingMessages)
   const hydrated = useHydrated()
   const [conversationId, setConversationId] = useState(conversation?.id ?? null)
   const [messages, setMessages] = useState(latest)
@@ -56,11 +59,40 @@ export function ChatThread({
   const [draft, setDraft] = useState('')
   const [missingBody, setMissingBody] = useState(false)
 
+  // Whose message it is, from the side of who reads it
+  const isMine = (message: ChatMessage) =>
+    side === 'patient' ? message.senderRole === 'patient' : message.senderRole !== 'patient'
+
+  // The ones read on the server or sent from here, and those of this conversation that arrived
+  // live and are not among them yet, in the order they were written
+  const live = useMemo(
+    () =>
+      incoming.filter(
+        (message) =>
+          message.conversationId === conversationId &&
+          !messages.some(({ id }) => id === message.id),
+      ),
+    [incoming, conversationId, messages],
+  )
+  const shown = useMemo(
+    () =>
+      live.length === 0
+        ? messages
+        : [...messages, ...live].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [live, messages],
+  )
+
   // The messages of the other side that were waiting are read now
   const unread = conversation?.unreadCount ?? 0
   useEffect(() => {
     if (conversation && unread > 0) void dispatch(markConversationRead(conversation.id))
   }, [conversation, unread, dispatch])
+
+  // And so is one that arrives while the conversation is open
+  const lastLiveFromOther = live.filter((message) => !isMine(message)).at(-1)?.id
+  useEffect(() => {
+    if (conversationId && lastLiveFromOther) void dispatch(markConversationRead(conversationId))
+  }, [conversationId, lastLiveFromOther, dispatch])
 
   const onOlder = async () => {
     const result = await dispatch(
@@ -95,9 +127,6 @@ export function ChatThread({
     }
   }
 
-  // Whose message it is, from the side of who reads it
-  const isMine = (message: ChatMessage) =>
-    side === 'patient' ? message.senderRole === 'patient' : message.senderRole !== 'patient'
   const author = (message: ChatMessage) => {
     if (isMine(message)) return labels.you
     if (side === 'patient') return labels.frontDesk
@@ -127,14 +156,14 @@ export function ChatThread({
           {labels.older}
         </Button>
       )}
-      {messages.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="text-muted-foreground">{labels.empty}</p>
       ) : (
         // A log: screen readers announce the messages added at the end. The role goes on a
         // wrapper: on the <ol> itself it would no longer be a list, and its items would be orphans
         <div role="log" aria-label={labels.thread}>
           <ol className="flex flex-col gap-3">
-            {messages.map((message) => (
+            {shown.map((message) => (
               <li
                 key={message.id}
                 className={cn(

@@ -1,13 +1,16 @@
 import { testConversation, testMessages } from '@mocks/chat'
 import { server } from '@mocks/node'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { renderToString } from 'react-dom/server'
+import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage, Conversation } from '@/chat/types'
 import { en } from '@/i18n/dictionaries/en'
 import { es } from '@/i18n/dictionaries/es'
+import { messageReceived } from '@/store/chat-slice'
+import { makeStore } from '@/store/store'
 import { StoreProvider } from '@/store/store-provider'
 import { ChatThread } from './chat-thread'
 
@@ -20,24 +23,31 @@ type ThreadOptions = {
 }
 
 // Nothing unread by default: marking it as read is a request of its own (see its test)
-const thread = ({
+const chatThread = ({
   conversation = { ...testConversation, unreadCount: 0 },
   messages = testMessages,
   nextCursor = null,
   side = 'patient',
   dictionary = es,
 }: ThreadOptions = {}) => (
-  <StoreProvider>
-    <ChatThread
-      conversation={conversation}
-      messages={messages}
-      nextCursor={nextCursor}
-      side={side}
-      locale={dictionary === es ? 'es' : 'en'}
-      labels={dictionary.chat}
-    />
-  </StoreProvider>
+  <ChatThread
+    conversation={conversation}
+    messages={messages}
+    nextCursor={nextCursor}
+    side={side}
+    locale={dictionary === es ? 'es' : 'en'}
+    labels={dictionary.chat}
+  />
 )
+
+const thread = (options?: ThreadOptions) => <StoreProvider>{chatThread(options)}</StoreProvider>
+
+// With a store of its own, to send it what arrives live
+const liveThread = () => {
+  const store = makeStore()
+  render(<Provider store={store}>{chatThread()}</Provider>)
+  return store
+}
 
 // The messages the browser sends, and where
 const sends = () => {
@@ -214,6 +224,65 @@ describe('ChatThread', () => {
 
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
     expect(sent).toHaveLength(1)
+  })
+
+  it('adds the messages of its conversation that arrive live, in order, and reads them', async () => {
+    const read: string[] = []
+    server.use(
+      http.post('*/api/conversations/:id/read', ({ params }) => {
+        read.push(params.id as string)
+        return HttpResponse.json({ conversation: { ...testConversation, unreadCount: 0 } })
+      }),
+    )
+    const store = liveThread()
+    const reply = {
+      ...testMessages[1],
+      id: 'live-1',
+      body: 'También puede enviarlos por correo.',
+      createdAt: '2026-12-02T16:10:00.000Z',
+    }
+
+    act(() => {
+      store.dispatch(messageReceived({ message: reply, conversation: testConversation }))
+      // One already shown, and one of another conversation, are left out
+      store.dispatch(messageReceived({ message: testMessages[0], conversation: testConversation }))
+      store.dispatch(
+        messageReceived({
+          message: { ...reply, id: 'live-2', conversationId: 'other' },
+          conversation: { ...testConversation, id: 'other' },
+        }),
+      )
+    })
+
+    const items = within(screen.getByRole('log')).getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[2]).toHaveTextContent('Recepción · 2 dic 2026, 10:10')
+    expect(items[2]).toHaveTextContent('También puede enviarlos por correo.')
+    await waitFor(() => expect(read).toEqual([testConversation.id]))
+  })
+
+  it("doesn't mark as read the messages of its own side that arrive live", async () => {
+    const read: string[] = []
+    server.use(
+      http.post('*/api/conversations/:id/read', ({ params }) => {
+        read.push(params.id as string)
+        return HttpResponse.json({ conversation: testConversation })
+      }),
+    )
+    const store = liveThread()
+
+    act(() => {
+      store.dispatch(
+        messageReceived({
+          message: { ...testMessages[0], id: 'live-mine', createdAt: '2026-12-02T16:20:00.000Z' },
+          conversation: testConversation,
+        }),
+      )
+    })
+
+    expect(within(screen.getByRole('log')).getAllByRole('listitem')).toHaveLength(3)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(read).toEqual([])
   })
 
   it("can't be sent before React hydrates, and never by GET", () => {

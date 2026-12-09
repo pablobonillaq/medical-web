@@ -47,6 +47,7 @@ export const es = {
     myProfile: 'Mi perfil',
     myAppointments: 'Mis citas',
     messages: 'Mensajes',
+    unread: 'sin leer',
     agenda: 'Agenda',
     myAgenda: 'Mi agenda',
     mySchedule: 'Mi horario',

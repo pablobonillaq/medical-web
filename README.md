@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 10 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records). Phase 11 (chat with the front desk) in progress.
+> **Status:** in development. Phases 1 to 11 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records, chat with the front desk).
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -22,7 +22,7 @@ Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appo
 - [x] Front desk: patient search, walk-in patients, booking for a patient, daily agenda
 - [x] Doctors: agenda, weekly schedule and time off, attendance
 - [x] Medical records: history, SOAP notes with amendments, files
-- [ ] Real-time chat between patients and the front desk
+- [x] Real-time chat between patients and the front desk, with what is unread in the header
 - [ ] Admin: users, services, doctors and audit log
 - [ ] Accessibility: WCAG 2.2 AA as the target (see [Accessibility](#accessibility))
 
@@ -32,6 +32,7 @@ Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appo
 - **Styles:** Tailwind CSS 4, with design tokens in CSS variables
 - **Languages:** Next.js internationalized routing (`app/[lang]`, `next/root-params`, Proxy) and typed dictionaries, with no i18n library
 - **State:** Redux Toolkit (store per page load, typed hooks, thunks) and redux-saga for long-running flows
+- **Real time:** Socket.IO (socket.io-client), through the app's own origin, with the session cookie
 - **Validation:** Zod
 - **Testing:** Vitest, Testing Library, MSW (fake API), redux-saga-test-plan and V8 coverage; Playwright with axe in Chromium, Firefox, WebKit and a mobile viewport; Lighthouse CI
 - **Code quality:** ESLint and Prettier
@@ -162,7 +163,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -187,6 +188,7 @@ src/
 ├── chat/
 │   ├── format.ts          # the date and time of a message, at the clinic and in each language
 │   ├── server.ts          # getMyConversation(), getConversations(), getConversation() and getLatestMessages(): the patient's conversation, the front desk inbox, one conversation and its latest messages, on the server
+│   ├── socket.ts          # createChatSocket(): the live connection with the API, through /api/socket.io, and its typed events
 │   └── types.ts           # Conversation, ConversationPage, ChatMessage and MessagePage, and the API's limits
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() and getSchedule(): the signed-in doctor's profile and week, on the server
@@ -228,7 +230,9 @@ src/
 │   ├── attachment-upload-form.tsx # uploads a PDF or an image to a record, with its type
 │   ├── book-for-patient.tsx # the front desk books for a patient, with the same steps
 │   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
-│   ├── chat-thread.tsx    # a conversation: the messages as a log (role="log"), older ones on request and the form to write
+│   ├── chat-connection.tsx # opens the chat's live connection for a patient or the front desk, and closes it on leaving
+│   ├── chat-thread.tsx    # a conversation: the messages as a log (role="log"), those that arrive live, older ones on request and the form to write
+│   ├── chat-updates-refresher.tsx # reads the page again when something in the chat changes live (the front desk inbox)
 │   ├── clinical-note-list.tsx # the clinical notes, their corrections and earlier versions; their author corrects them in a dialog
 │   ├── conversation-inbox.tsx # the front desk inbox: the open, closed or all conversations, with what they have unread, page by page
 │   ├── conversation-status-action.tsx # closes or reopens a conversation
@@ -292,7 +296,7 @@ src/
 ├── config/
 │   ├── clinic.ts          # the clinic's time zone and booking window, its date today and when a day starts there
 │   ├── env.ts             # environment variables validated with Zod
-│   └── rewrites.ts        # forwards /api/* to the Express API
+│   └── rewrites.ts        # forwards /api/* to the Express API, and /api/socket.io to its Socket.IO
 ├── i18n/
 │   ├── config.ts          # supported languages, default language and cookie name
 │   ├── dictionaries/      # texts per language (es is the reference)
@@ -323,7 +327,8 @@ src/
 │   ├── api-status-slice.ts # whether the API answers, with the checkApiHealth thunk
 │   ├── appointment-changes-slice.ts # confirming and cancelling, with their thunks
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
-│   ├── chat-slice.ts      # sending messages, loading older ones and marking as read, and closing or reopening a conversation, with the sendChatMessage, loadOlderMessages, markConversationRead and setConversationStatus thunks
+│   ├── chat-realtime-saga.ts # the chat's live connection: new messages and what is unread, while the session is on the page
+│   ├── chat-slice.ts      # sending messages, loading older ones and marking as read, closing or reopening a conversation and what arrives live, with the sendChatMessage, loadOlderMessages, markConversationRead and setConversationStatus thunks
 │   ├── hooks.ts           # typed useAppDispatch, useAppSelector and useAppStore
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
 │   ├── clinical-notes-slice.ts # writing and correcting clinical notes, with the createNote and amendNote thunks
@@ -372,6 +377,6 @@ vitest.config.mts          # unit tests and the 100% coverage threshold
 8. ~~Front desk: patient search, walk-in patients, booking for a patient, daily agenda~~ ✅
 9. ~~Doctor area: agenda, schedule and time off, attendance~~ ✅
 10. ~~Medical records: history, clinical notes, files~~ ✅
-11. Real-time chat
+11. ~~Real-time chat: the patients' chat, the front desk inbox and Socket.IO~~ ✅
 12. Admin: users, services, doctors and audit log
 13. Deployment

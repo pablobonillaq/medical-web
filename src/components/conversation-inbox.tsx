@@ -18,6 +18,7 @@ import {
 import { VisuallyHidden } from '@/components/ui/visually-hidden'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/es'
+import { ChatUpdatesRefresher } from './chat-updates-refresher'
 import { Pagination, pageParam } from './pagination'
 
 type ConversationInboxProps = {
@@ -98,6 +99,8 @@ export async function ConversationInbox({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* A message or a change that arrives live reads the inbox again */}
+      <ChatUpdatesRefresher />
       {filters}
       {result.conversations.length === 0 ? (
         <p className="text-muted-foreground">{labels.empty[filter]}</p>

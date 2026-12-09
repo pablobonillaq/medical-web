@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { ApiError, apiRequest } from '@/api/client'
 import {
   MESSAGES_LIMIT,
@@ -7,6 +7,13 @@ import {
   type ConversationStatus,
   type MessagePage,
 } from '@/chat/types'
+
+// Who chats: patients with the front desk, and the front desk with every patient
+export type ChatRole = 'patient' | 'employee'
+
+// The messages that arrived live are kept up to this many: the chat shows the ones of its
+// conversation, and the page reads the rest again when it opens
+export const MAX_INCOMING = 200
 
 // Why sending failed, as the chat explains it (chat.sendErrors in the dictionary)
 export type SendError = 'invalidData' | 'notFound' | 'network' | 'unknown'
@@ -99,6 +106,14 @@ type ChatState = {
   olderError: OlderError | null
   changingStatus: boolean
   statusError: StatusError | null
+  // Who is on the page with the live chat (see ChatConnection), or null
+  role: ChatRole | null
+  // What each conversation has unread for the signed-in side, by id: the badge in the header
+  unread: Record<string, number>
+  // The messages that arrived live (see chatRealtimeSaga), the oldest first
+  incoming: ChatMessage[]
+  // Counts the changes that arrived live, so a page can read itself again (the inbox)
+  updates: number
 }
 
 const initialState: ChatState = {
@@ -108,20 +123,58 @@ const initialState: ChatState = {
   olderError: null,
   changingStatus: false,
   statusError: null,
+  role: null,
+  unread: {},
+  incoming: [],
+  updates: 0,
 }
 
 export const chatSlice = createSlice({
   name: 'chat',
   initialState,
-  reducers: {},
+  reducers: {
+    // A patient or the front desk is on a page with their session: chatRealtimeSaga connects
+    chatStarted: (state, action: PayloadAction<{ role: ChatRole }>) => {
+      state.role = action.payload.role
+    },
+    // Signed out, or no longer on a page with the session: it disconnects, and nothing stays
+    chatStopped: (state) => {
+      state.role = null
+      state.unread = {}
+      state.incoming = []
+    },
+    // What is unread, read again on each connection: events may have been missed while offline
+    unreadLoaded: (state, action: PayloadAction<Record<string, number>>) => {
+      state.unread = action.payload
+    },
+    messageReceived: (
+      state,
+      action: PayloadAction<{ message: ChatMessage; conversation: Conversation }>,
+    ) => {
+      const { message, conversation } = action.payload
+      if (!state.incoming.some(({ id }) => id === message.id)) {
+        state.incoming = [...state.incoming, message].slice(-MAX_INCOMING)
+      }
+      state.unread[conversation.id] = conversation.unreadCount
+      state.updates += 1
+    },
+    conversationUpdated: (state, action: PayloadAction<{ conversation: Conversation }>) => {
+      const { conversation } = action.payload
+      state.unread[conversation.id] = conversation.unreadCount
+      state.updates += 1
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(sendChatMessage.pending, (state) => {
         state.sending = true
         state.sendError = null
       })
-      .addCase(sendChatMessage.fulfilled, (state) => {
+      .addCase(sendChatMessage.fulfilled, (state, action) => {
         state.sending = false
+        // Writing also reads everything before
+        const { conversation } = action.payload
+        state.unread[conversation.id] = conversation.unreadCount
       })
       .addCase(sendChatMessage.rejected, (state, action) => {
         state.sending = false
@@ -138,6 +191,9 @@ export const chatSlice = createSlice({
       .addCase(loadOlderMessages.rejected, (state, action) => {
         state.loadingOlder = false
         state.olderError = action.payload ?? 'unknown'
+      })
+      .addCase(markConversationRead.fulfilled, (state, action) => {
+        state.unread[action.payload.id] = action.payload.unreadCount
       })
       .addCase(setConversationStatus.pending, (state) => {
         state.changingStatus = true
@@ -158,8 +214,17 @@ export const chatSlice = createSlice({
     selectOlderError: (state) => state.olderError,
     selectChangingStatus: (state) => state.changingStatus,
     selectStatusError: (state) => state.statusError,
+    selectChatRole: (state) => state.role,
+    // Everything unread: the patient's messages, or those of every conversation of the front desk
+    selectUnreadTotal: (state) =>
+      Object.values(state.unread).reduce((total, count) => total + count, 0),
+    selectIncomingMessages: (state) => state.incoming,
+    selectChatUpdates: (state) => state.updates,
   },
 })
+
+export const { chatStarted, chatStopped, unreadLoaded, messageReceived, conversationUpdated } =
+  chatSlice.actions
 
 export const {
   selectSending,
@@ -168,4 +233,8 @@ export const {
   selectOlderError,
   selectChangingStatus,
   selectStatusError,
+  selectChatRole,
+  selectUnreadTotal,
+  selectIncomingMessages,
+  selectChatUpdates,
 } = chatSlice.selectors

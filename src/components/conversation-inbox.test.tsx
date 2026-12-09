@@ -7,11 +7,16 @@ import { cookies, headers } from 'next/headers'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '@/i18n/dictionaries/en'
 import { es } from '@/i18n/dictionaries/es'
+import { StoreProvider } from '@/store/store-provider'
 import { ConversationInbox, ConversationInboxFallback, INBOX_PAGE_SIZE } from './conversation-inbox'
 
-// Outside a Next.js request: the session and the language are set by hand
+// Outside a Next.js request: the session, the language and the router are set by hand
 vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }))
 vi.mock('next/root-params', () => ({ lang: vi.fn(async () => 'es') }))
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => {} }),
+}))
 
 const signedIn = (user: (typeof testUsers)[keyof typeof testUsers] | null) => {
   const token = user && fakeToken({ sub: user.id, exp: Date.now() / 1000 + 3600 })
@@ -50,11 +55,15 @@ const inbox = (query: Record<string, string> = {}, dictionary = es) =>
     searchParams: Promise.resolve(query),
   })
 
+// The inbox reads itself again when something arrives live (see ChatUpdatesRefresher)
+const renderInbox = async (...args: Parameters<typeof inbox>) =>
+  render(<StoreProvider>{await inbox(...args)}</StoreProvider>)
+
 describe('ConversationInbox', () => {
   it('lists the open conversations by default, with what each one has unread', async () => {
     const asked = conversations()
 
-    render(await inbox())
+    await renderInbox()
 
     expect(asked[0].get('status')).toBe('open')
     expect(asked[0].get('page')).toBe('1')
@@ -86,7 +95,7 @@ describe('ConversationInbox', () => {
       total: 2,
     })
 
-    render(await inbox({ status: 'all' }, en))
+    await renderInbox({ status: 'all' }, en)
 
     const [closed, empty] = screen.getAllByRole('row').slice(1)
     expect(closed).toHaveTextContent('Up to date')
@@ -103,7 +112,7 @@ describe('ConversationInbox', () => {
   ])('asks for ?status=%s as %s, and says when there are none', async (status, sent, empty) => {
     const asked = conversations({ ...testConversationPage, conversations: [], total: 0 })
 
-    render(await inbox({ status }))
+    await renderInbox({ status })
 
     expect(asked[0].get('status')).toBe(sent)
     expect(screen.getByText(empty)).toBeInTheDocument()
@@ -112,7 +121,7 @@ describe('ConversationInbox', () => {
   it('keeps the filter on every page', async () => {
     const asked = conversations({ ...testConversationPage, page: 2, total: 50 })
 
-    render(await inbox({ status: 'closed', page: '2' }))
+    await renderInbox({ status: 'closed', page: '2' })
 
     expect(asked[0].get('page')).toBe('2')
     const pages = screen.getByRole('navigation', { name: 'Páginas de conversaciones' })
@@ -131,7 +140,7 @@ describe('ConversationInbox', () => {
       http.get('http://localhost:3000/conversations', () => HttpResponse.json({}, { status: 500 })),
     )
 
-    render(await inbox())
+    await renderInbox()
 
     expect(screen.getByText('No pudimos cargar las conversaciones')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Mostrar conversaciones' })).toBeInTheDocument()

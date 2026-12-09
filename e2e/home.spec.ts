@@ -23,9 +23,10 @@ test('leads to the doctors and to creating an account', async ({ page }) => {
   await page.getByRole('main').getByRole('link', { name: 'Conocer a los médicos' }).click()
   await expect(page).toHaveURL('/es/doctors')
 
-  // The navigation inside the app ends when the page is there: a new one before that is
-  // aborted by Firefox (NS_BINDING_ABORTED)
-  await expect(page.getByRole('heading', { level: 1, name: 'Médicos' })).toBeVisible()
+  // The navigation inside the app ends when the directory has streamed in (the heading is in
+  // the static shell, there before it): a new one before that is aborted by Firefox
+  // (NS_BINDING_ABORTED)
+  await expect(page.getByRole('status').filter({ hasText: 'médicos' })).toHaveText('3 médicos')
 
   await page.goto('/es')
   await page

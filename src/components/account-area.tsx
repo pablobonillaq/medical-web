@@ -2,6 +2,7 @@ import { getSession } from '@/auth/session'
 import type { Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/es'
 import { AccountMenu } from './account-menu'
+import { ChatConnection } from './chat-connection'
 import { SessionWatcher } from './session-watcher'
 import { SignInLink } from './sign-in-link'
 import { Skeleton } from './ui/skeleton'
@@ -21,6 +22,10 @@ export async function AccountArea({ locale, labels }: AccountAreaProps) {
       <AccountMenu user={session.user} locale={locale} labels={labels} />
       {/* Starts the countdown to the end of the session (see sessionExpirySaga) */}
       <SessionWatcher expiresAt={session.expiresAt} />
+      {/* The chat's live connection, for the two sides of the chat (see chatRealtimeSaga) */}
+      {(session.user.role === 'patient' || session.user.role === 'employee') && (
+        <ChatConnection role={session.user.role} />
+      )}
     </>
   ) : (
     <SignInLink locale={locale} label={labels.signIn} />

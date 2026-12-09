@@ -48,6 +48,7 @@ export const en: Dictionary = {
     myProfile: 'My profile',
     myAppointments: 'My appointments',
     messages: 'Messages',
+    unread: 'unread',
     agenda: 'Agenda',
     myAgenda: 'My agenda',
     mySchedule: 'My schedule',

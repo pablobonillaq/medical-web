@@ -2,6 +2,7 @@ import { combineSlices, configureStore } from '@reduxjs/toolkit'
 import createSagaMiddleware, { type SagaIterator } from 'redux-saga'
 import { all, call } from 'redux-saga/effects'
 import { apiHealthSaga } from './api-health-saga'
+import { chatRealtimeSaga } from './chat-realtime-saga'
 import { apiStatusSlice } from './api-status-slice'
 import { sessionExpirySaga } from './session-expiry-saga'
 import { sessionExpirySlice } from './session-expiry-slice'
@@ -41,7 +42,7 @@ const rootReducer = combineSlices(
 export type RootState = ReturnType<typeof rootReducer>
 
 function* rootSaga(): SagaIterator {
-  yield all([call(apiHealthSaga), call(sessionExpirySaga)])
+  yield all([call(apiHealthSaga), call(sessionExpirySaga), call(chatRealtimeSaga)])
 }
 
 // A new store for each visitor: StoreProvider creates one per page load, so on the server a

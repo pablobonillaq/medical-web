@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/toast'
 import { en } from '@/i18n/dictionaries/en'
 import { es } from '@/i18n/dictionaries/es'
+import { Provider } from 'react-redux'
+import { unreadLoaded } from '@/store/chat-slice'
+import { makeStore } from '@/store/store'
 import { StoreProvider } from '@/store/store-provider'
 import { AccountMenu } from './account-menu'
 
@@ -99,6 +102,24 @@ describe('AccountMenu', () => {
     )
     expect(screen.queryByRole('link', { name: 'Pacientes' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis citas' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [{ a: 1 }, 'Mensajes 1 sin leer'],
+    [{ a: 2, b: 1 }, 'Mensajes 3 sin leer'],
+  ])('shows %j unread next to the messages, as "%s"', (unread, name) => {
+    const store = makeStore()
+    store.dispatch(unreadLoaded(unread))
+
+    render(
+      <Provider store={store}>
+        <ToastProvider>
+          <AccountMenu user={testUsers.patient} locale="es" labels={es.account} />
+        </ToastProvider>
+      </Provider>,
+    )
+
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/es/messages')
   })
 
   it('signs out and goes to the home page', async () => {
