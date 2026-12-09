@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testConversation, testMessages } from './chat'
+import { testConversation, testConversationPage, testMessages } from './chat'
 import {
   testAttachmentPage,
   testAttachments,
@@ -124,9 +124,11 @@ export const handlers = [
   http.post('*/api/patients/:id/attachments/:attachmentId/void', () =>
     HttpResponse.json({ attachment: { ...testAttachments[0], status: 'voided' } }),
   ),
-  // The patient's chat with the front desk: the conversation and its messages, read on the
-  // server, and what the browser sends
+  // The chat with the front desk: the patient's conversation, the front desk inbox and one
+  // conversation, and its messages, read on the server; and what the browser sends
   http.get('*/conversations/me', () => HttpResponse.json({ conversation: testConversation })),
+  http.get('*/conversations', () => HttpResponse.json(testConversationPage)),
+  http.get('*/conversations/:id', () => HttpResponse.json({ conversation: testConversation })),
   http.get('*/conversations/:id/messages', () =>
     HttpResponse.json({ messages: testMessages, nextCursor: null }),
   ),
@@ -143,6 +145,10 @@ export const handlers = [
   http.post('*/api/conversations/:id/read', () =>
     HttpResponse.json({ conversation: { ...testConversation, unreadCount: 0 } }),
   ),
+  http.patch('*/api/conversations/:id/status', async ({ request }) => {
+    const { status } = (await request.json()) as { status: 'open' | 'closed' }
+    return HttpResponse.json({ conversation: { ...testConversation, status } })
+  }),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser
   http.get('*/availability', () => HttpResponse.json(testAvailability)),

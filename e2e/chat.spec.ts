@@ -1,10 +1,40 @@
-import { expect, test } from '@playwright/test'
-import { EMPLOYEE, expectNoAccessibilityViolations, newPatient } from './helpers'
+import { expect, test, type APIRequestContext } from '@playwright/test'
+import { EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
+
+// A patient of its own writes to the front desk through the API. Their last name is theirs
+// alone: the tests of every browser share the fake API, and its inbox
+const patientWrites = async (request: APIRequestContext, body: string) => {
+  const lastName = `Ríos ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
+  const email = `luz.${Date.now()}.${Math.floor(Math.random() * 1e6)}@test.com`
+  const registered = await request.post('/api/auth/register', {
+    data: {
+      email,
+      password: '12345678',
+      firstName: 'Luz',
+      lastName,
+      birthDate: '1990-05-21',
+      phone: '5512345678',
+      emailRemindersOptIn: true,
+      whatsappOptIn: false,
+    },
+  })
+  expect(registered.status()).toBe(201)
+  await request.post('/api/auth/login', { data: { email, password: '12345678' } })
+  const sent = await request.post('/api/conversations/me/messages', { data: { body } })
+  expect(sent.status()).toBe(201)
+  return lastName
+}
 
 test('a visitor without a session goes to sign in first', async ({ page }) => {
   await page.goto('/es/messages')
 
   await expect(page).toHaveURL('/es/login?next=%2Fes%2Fmessages')
+})
+
+test('the front desk inbox also needs a session', async ({ page }) => {
+  await page.goto('/es/front-desk/messages')
+
+  await expect(page).toHaveURL('/es/login?next=%2Fes%2Ffront-desk%2Fmessages')
 })
 
 test('a patient writes to the front desk and reads the answer', async ({ page, request }) => {
@@ -42,4 +72,47 @@ test('a patient writes to the front desk and reads the answer', async ({ page, r
   await expect(thread.getByRole('listitem').last()).toContainText(/^Recepción · /)
   await expect(thread.getByRole('listitem').last()).toContainText('Sí, te esperamos.')
   await expectNoAccessibilityViolations(page)
+})
+
+test('the front desk answers a patient and closes the conversation', async ({ page, request }) => {
+  const lastName = await patientWrites(request, '¿Tienen estacionamiento?')
+  await page.goto('/es/login?next=%2Fes%2Faccount')
+  await signIn(page, EMPLOYEE.email, EMPLOYEE.password)
+  await expect(page).toHaveURL('/es/account')
+
+  await page.getByRole('banner').getByRole('link', { name: 'Mensajes' }).click()
+
+  await expect(page).toHaveURL('/es/front-desk/messages')
+  const row = page.getByRole('row').filter({ hasText: `${lastName}, Luz` })
+  await expect(row).toContainText('1 sin leer')
+  await expectNoAccessibilityViolations(page)
+
+  await row.getByRole('link', { name: `${lastName}, Luz` }).click()
+
+  await expect(page).toHaveURL(/\/es\/front-desk\/messages\/[^/]+$/)
+  const thread = page.getByRole('log', { name: 'Conversación' })
+  await expect(thread).toContainText('¿Tienen estacionamiento?')
+
+  // The answer goes at the end, as the front desk's own
+  await page.getByLabel(/^Mensaje/).fill('Sí, en el sótano del edificio.')
+  await page.getByRole('button', { name: 'Enviar' }).click()
+
+  await expect(thread.getByRole('listitem')).toHaveCount(2)
+  await expect(thread.getByRole('listitem').last()).toContainText(/^Tú · /)
+
+  // Nothing more to answer: closed
+  await page.getByRole('button', { name: 'Cerrar conversación' }).click()
+
+  await expect(page.getByText(`Cerraste la conversación con Luz ${lastName}.`)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reabrir conversación' })).toBeVisible()
+  await expectNoAccessibilityViolations(page)
+
+  // It is now with the closed ones, read
+  await page.getByRole('link', { name: 'Volver a los mensajes' }).click()
+  await page.getByRole('link', { name: 'Cerradas' }).click()
+
+  await expect(page).toHaveURL('/es/front-desk/messages?status=closed')
+  await expect(page.getByRole('row').filter({ hasText: `${lastName}, Luz` })).toContainText(
+    'Al día',
+  )
 })

@@ -37,9 +37,10 @@ test('a new patient opens it from the profile, and nothing is recorded yet', asy
   await newPatient(page)
   await page.getByRole('banner').getByRole('link', { name: 'Mi perfil' }).click()
 
-  // The profile has to be there first: a click while that navigation ends can be lost (WebKit)
+  // The navigation ends when the profile has streamed in: the heading and the link are in the
+  // static shell, there before it. A click while it is still loading can be lost (WebKit)
   await expect(page).toHaveURL('/es/profile')
-  await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Luz')
 
   await page.getByRole('link', { name: 'Ver mis antecedentes médicos' }).click()
 

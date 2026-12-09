@@ -1,4 +1,4 @@
-import type { ChatMessage, Conversation } from '@/chat/types'
+import type { ChatMessage, Conversation, ConversationPage } from '@/chat/types'
 import { testProfile } from './patients'
 import { testUsers } from './session'
 
@@ -35,3 +35,11 @@ export const testMessages: ChatMessage[] = [
     '2026-12-02T16:05:00.000Z',
   ),
 ]
+
+// The front desk inbox: the same conversation, with the patient's first message unread
+export const testConversationPage: ConversationPage = {
+  conversations: [{ ...testConversation, unreadCount: 1 }],
+  page: 1,
+  pageSize: 20,
+  total: 1,
+}

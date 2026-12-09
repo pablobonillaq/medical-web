@@ -20,6 +20,14 @@ export type Conversation = {
   unreadCount: number
 }
 
+// One page of the front desk inbox, the most recent conversations first
+export type ConversationPage = {
+  conversations: Conversation[]
+  page: number
+  pageSize: number
+  total: number
+}
+
 // Messages are never edited nor deleted. Who wrote it: the patient or the front desk
 export type ChatMessage = {
   id: string

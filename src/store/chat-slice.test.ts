@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest'
 import {
   loadOlderMessages,
   markConversationRead,
+  selectChangingStatus,
   selectLoadingOlder,
   selectOlderError,
   selectSendError,
   selectSending,
+  selectStatusError,
   sendChatMessage,
+  setConversationStatus,
 } from './chat-slice'
 import { makeStore } from './store'
 
@@ -137,5 +140,52 @@ describe('markConversationRead', () => {
 
     expect(asked).toBe('/api/conversations/conversation-1/read')
     expect(result.payload).toMatchObject({ unreadCount: 0 })
+  })
+})
+
+describe('setConversationStatus', () => {
+  const closing = { conversationId: 'conversation-1', status: 'closed' } as const
+
+  it('closes or reopens the conversation', async () => {
+    let asked: { path: string; body: unknown } | undefined
+    server.use(
+      http.patch('*/api/conversations/:id/status', async ({ request }) => {
+        asked = { path: new URL(request.url).pathname, body: await request.json() }
+        return HttpResponse.json({ conversation: { ...testConversation, status: 'closed' } })
+      }),
+    )
+    const store = makeStore()
+
+    const pending = store.dispatch(setConversationStatus(closing))
+    expect(selectChangingStatus(store.getState())).toBe(true)
+    const result = await pending
+
+    expect(asked).toEqual({
+      path: '/api/conversations/conversation-1/status',
+      body: { status: 'closed' },
+    })
+    expect(result.payload).toMatchObject({ status: 'closed' })
+    expect(selectChangingStatus(store.getState())).toBe(false)
+  })
+
+  it.each([
+    ['notFound', () => HttpResponse.json({}, { status: 404 })],
+    ['network', () => HttpResponse.error()],
+    ['unknown', () => HttpResponse.json({}, { status: 500 })],
+  ])('explains a failure as %s', async (reason, failure) => {
+    server.use(http.patch('*/api/conversations/:id/status', failure))
+    const store = makeStore()
+
+    await store.dispatch(setConversationStatus(closing))
+
+    expect(selectStatusError(store.getState())).toBe(reason)
+  })
+
+  it('counts a request that ended without an answer as unknown', () => {
+    const store = makeStore()
+
+    store.dispatch(setConversationStatus.rejected(new Error('Aborted'), 'request-id', closing))
+
+    expect(selectStatusError(store.getState())).toBe('unknown')
   })
 })

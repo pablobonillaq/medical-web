@@ -186,8 +186,8 @@ src/
 │   └── catalog.ts         # the clinic's services and doctors, read from the API and cached for every visitor
 ├── chat/
 │   ├── format.ts          # the date and time of a message, at the clinic and in each language
-│   ├── server.ts          # getMyConversation() and getLatestMessages(): the patient's conversation and its latest messages, on the server
-│   └── types.ts           # Conversation, ChatMessage and MessagePage, and the API's limits
+│   ├── server.ts          # getMyConversation(), getConversations(), getConversation() and getLatestMessages(): the patient's conversation, the front desk inbox, one conversation and its latest messages, on the server
+│   └── types.ts           # Conversation, ConversationPage, ChatMessage and MessagePage, and the API's limits
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() and getSchedule(): the signed-in doctor's profile and week, on the server
 │   ├── schedule-rules.ts  # the API's rules for a week: times in steps of 5 minutes, the end after the start, no overlap
@@ -202,7 +202,7 @@ src/
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
 │       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/), time off (time-off/) and their patients' records (patients/[id]/), doctors only
-│       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/) and registration (patients/new/), front desk only
+│       ├── front-desk/    # the front desk area: the day's agenda (agenda/), patient search (patients/), files (patients/[id]/), booking for a patient (patients/[id]/book/), registration (patients/new/), the patients' messages (messages/) and one conversation (messages/[id]/), front desk only
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
@@ -230,6 +230,8 @@ src/
 │   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
 │   ├── chat-thread.tsx    # a conversation: the messages as a log (role="log"), older ones on request and the form to write
 │   ├── clinical-note-list.tsx # the clinical notes, their corrections and earlier versions; their author corrects them in a dialog
+│   ├── conversation-inbox.tsx # the front desk inbox: the open, closed or all conversations, with what they have unread, page by page
+│   ├── conversation-status-action.tsx # closes or reopens a conversation
 │   ├── inline-script.tsx  # script that runs before the first paint, without React's warning
 │   ├── language-switcher.tsx # links to the same page in each language
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one
@@ -256,6 +258,7 @@ src/
 │   ├── doctor-directory.tsx # the doctors as cards, with a filter by service in the URL
 │   ├── doctor-schedule.tsx # the signed-in doctor's week, behind requireSession
 │   ├── doctor-time-off.tsx # the signed-in doctor's time off and the form to add more, behind requireSession
+│   ├── front-desk-chat.tsx # a patient's conversation for the front desk: its status and the messages to answer, behind requireSession
 │   ├── api-status.tsx     # whether the service is available, in the footer
 │   ├── site-footer.tsx    # footer of every page
 │   ├── session-expiry-dialog.tsx # warns before the session ends, and says when it ended
@@ -320,7 +323,7 @@ src/
 │   ├── api-status-slice.ts # whether the API answers, with the checkApiHealth thunk
 │   ├── appointment-changes-slice.ts # confirming and cancelling, with their thunks
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
-│   ├── chat-slice.ts      # sending messages, loading older ones and marking as read, with the sendChatMessage, loadOlderMessages and markConversationRead thunks
+│   ├── chat-slice.ts      # sending messages, loading older ones and marking as read, and closing or reopening a conversation, with the sendChatMessage, loadOlderMessages, markConversationRead and setConversationStatus thunks
 │   ├── hooks.ts           # typed useAppDispatch, useAppSelector and useAppStore
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
 │   ├── clinical-notes-slice.ts # writing and correcting clinical notes, with the createNote and amendNote thunks

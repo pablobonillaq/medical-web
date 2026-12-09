@@ -63,7 +63,7 @@ describe('AccountMenu', () => {
     expect(screen.queryByRole('link', { name: 'Mi agenda' })).not.toBeInTheDocument()
   })
 
-  it('links the front desk to its agenda and the patients, and not to the patient area', () => {
+  it('links the front desk to its agenda, the patients and the messages, not to the patient area', () => {
     renderMenu()
 
     expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute(
@@ -73,6 +73,10 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('link', { name: 'Pacientes' })).toHaveAttribute(
       'href',
       '/es/front-desk/patients',
+    )
+    expect(screen.getByRole('link', { name: 'Mensajes' })).toHaveAttribute(
+      'href',
+      '/es/front-desk/messages',
     )
     expect(screen.queryByRole('link', { name: 'Mi perfil' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mis citas' })).not.toBeInTheDocument()
