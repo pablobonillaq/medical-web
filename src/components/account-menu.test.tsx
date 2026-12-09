@@ -50,7 +50,7 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('link', { name: 'Mi cuenta' })).toHaveAttribute('href', '/es/account')
   })
 
-  it('links patients to their profile and their appointments too', () => {
+  it('links patients to their profile, their appointments and their messages too', () => {
     renderMenu(es.account, 'es', testUsers.patient)
 
     expect(screen.getByRole('link', { name: 'Mi perfil' })).toHaveAttribute('href', '/es/profile')
@@ -58,6 +58,7 @@ describe('AccountMenu', () => {
       'href',
       '/es/appointments',
     )
+    expect(screen.getByRole('link', { name: 'Mensajes' })).toHaveAttribute('href', '/es/messages')
     expect(screen.queryByRole('link', { name: 'Pacientes' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Mi agenda' })).not.toBeInTheDocument()
   })

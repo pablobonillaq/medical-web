@@ -486,6 +486,52 @@ const routes = {
       ? { status: 200, body: { user } }
       : { status: 401, body: { error: 'Authentication required' } }
   },
+
+  // Chat with the front desk, only for patients and the front desk. A patient has one
+  // conversation, created with their first message (until then it is null)
+  'GET /conversations/me': (request) => {
+    const { denied, user } = chatAccess(request, ['patient'])
+    if (denied) return denied
+    const conversation = conversationOfPatient(profiles.get(user.id).id)
+    return {
+      status: 200,
+      body: { conversation: conversation ? conversationResponse(conversation, 'patient') : null },
+    }
+  },
+
+  'POST /conversations/me/messages': async (request) => {
+    const { denied, user } = chatAccess(request, ['patient'])
+    if (denied) return denied
+    const body = messageBody(await readJson(request))
+    if (!body) return invalidMessage
+    const patientId = profiles.get(user.id).id
+    const conversation = conversationOfPatient(patientId) ?? newConversation(patientId)
+    return { status: 201, body: sendMessage(conversation, user, body) }
+  },
+
+  // The front desk inbox: the most recent conversations first, those without messages last
+  'GET /conversations': (request) => {
+    const { denied } = chatAccess(request, ['employee'])
+    if (denied) return denied
+    const query = new URL(request.url, 'http://localhost').searchParams
+    const page = Number(query.get('page') ?? 1)
+    const pageSize = Number(query.get('pageSize') ?? 20)
+    const status = query.get('status')
+    const found = [...conversations.values()]
+      .filter((conversation) => !status || conversation.status === status)
+      .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))
+    return {
+      status: 200,
+      body: {
+        conversations: found
+          .slice((page - 1) * pageSize, page * pageSize)
+          .map((conversation) => conversationResponse(conversation, 'clinic')),
+        page,
+        pageSize,
+        total: found.length,
+      },
+    }
+  },
 }
 
 // A doctor's appointments are the ones with them; a patient's, the ones of their account
@@ -732,8 +778,179 @@ const onlyTheDoctor = {
   body: { error: 'Only the treating doctor can change the medical record' },
 }
 
+const conversations = new Map()
+const chatMessages = []
+const MAX_MESSAGE_LENGTH = 2000
+
+// Only patients and the front desk chat; the doctors don't
+const chatAccess = (request, roles = ['patient', 'employee']) => {
+  const user = sessionUser(request)
+  if (!user) return { denied: { status: 401, body: { error: 'Authentication required' } } }
+  if (!roles.includes(user.role)) {
+    return { denied: { status: 403, body: { error: 'Insufficient permissions' } } }
+  }
+  return { user }
+}
+
+const conversationOfPatient = (patientId) =>
+  [...conversations.values()].find((conversation) => conversation.patientId === patientId)
+
+// The front desk sees every conversation; a patient only their own. Anyone else's is a 404,
+// as in the real API, so it doesn't reveal that it exists
+const conversationAccess = (request, id) => {
+  const { denied, user } = chatAccess(request)
+  if (denied) return { denied }
+  const conversation = conversations.get(id)
+  if (conversation && user.role === 'employee') return { user, conversation, side: 'clinic' }
+  if (conversation && conversation.patientId === profiles.get(user.id)?.id) {
+    return { user, conversation, side: 'patient' }
+  }
+  return { denied: { status: 404, body: { error: 'Conversation not found' } } }
+}
+
+const newConversation = (patientId) => {
+  const now = new Date().toISOString()
+  const conversation = {
+    id: randomUUID(),
+    patientId,
+    status: 'open',
+    lastMessageAt: null,
+    patientLastReadAt: null,
+    clinicLastReadAt: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  conversations.set(conversation.id, conversation)
+  return conversation
+}
+
+// Each side counts the other side's messages after the last time it read
+const unreadCount = (conversation, side) => {
+  const readAt = side === 'patient' ? conversation.patientLastReadAt : conversation.clinicLastReadAt
+  return chatMessages.filter(
+    (message) =>
+      message.conversationId === conversation.id &&
+      (message.senderRole === 'patient') === (side === 'clinic') &&
+      (!readAt || message.createdAt > readAt),
+  ).length
+}
+
+const conversationResponse = ({ patientId, ...conversation }, side) => {
+  const { id, firstName, lastName } = [...profiles.values()].find(
+    (profile) => profile.id === patientId,
+  )
+  return {
+    ...conversation,
+    patient: { id, firstName, lastName },
+    unreadCount: unreadCount({ ...conversation, patientId }, side),
+  }
+}
+
+const messageBody = ({ body }) => {
+  const trimmed = typeof body === 'string' ? body.trim() : ''
+  return trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH ? trimmed : null
+}
+
+const invalidMessage = {
+  status: 400,
+  body: { error: `body must be between 1 and ${MAX_MESSAGE_LENGTH} characters` },
+}
+
+// Writing also means having read everything before; a patient's message reopens a closed
+// conversation
+const sendMessage = (conversation, user, body) => {
+  const createdAt = new Date().toISOString()
+  const message = {
+    id: randomUUID(),
+    conversationId: conversation.id,
+    senderId: user.id,
+    senderRole: user.role,
+    body,
+    createdAt,
+  }
+  chatMessages.push(message)
+  Object.assign(
+    conversation,
+    { lastMessageAt: createdAt, updatedAt: createdAt },
+    user.role === 'patient'
+      ? { patientLastReadAt: createdAt, status: 'open' }
+      : { clinicLastReadAt: createdAt },
+  )
+  const side = user.role === 'patient' ? 'patient' : 'clinic'
+  return { message, conversation: conversationResponse(conversation, side) }
+}
+
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'GET',
+    path: /^\/conversations\/([^/]+)$/,
+    handler: (request, id) => {
+      const { denied, conversation, side } = conversationAccess(request, id)
+      if (denied) return denied
+      return { status: 200, body: { conversation: conversationResponse(conversation, side) } }
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/conversations\/([^/]+)\/messages$/,
+    // The latest messages, oldest first; nextCursor is the id to ask for the ones before them
+    handler: (request, id) => {
+      const { denied } = conversationAccess(request, id)
+      if (denied) return denied
+      const query = new URL(request.url, 'http://localhost').searchParams
+      const limit = Number(query.get('limit') ?? 30)
+      const before = query.get('before')
+      const all = chatMessages.filter((message) => message.conversationId === id)
+      const end = before ? all.findIndex((message) => message.id === before) : all.length
+      const upTo = end === -1 ? all.length : end
+      const messages = all.slice(Math.max(0, upTo - limit), upTo)
+      return {
+        status: 200,
+        body: { messages, nextCursor: upTo > limit ? messages[0].id : null },
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/conversations\/([^/]+)\/messages$/,
+    handler: async (request, id) => {
+      const { denied, user, conversation } = conversationAccess(request, id)
+      if (denied) return denied
+      const body = messageBody(await readJson(request))
+      if (!body) return invalidMessage
+      return { status: 201, body: sendMessage(conversation, user, body) }
+    },
+  },
+  {
+    method: 'POST',
+    path: /^\/conversations\/([^/]+)\/read$/,
+    handler: (request, id) => {
+      const { denied, conversation, side } = conversationAccess(request, id)
+      if (denied) return denied
+      const readAt = conversation.lastMessageAt ?? new Date().toISOString()
+      conversation[side === 'patient' ? 'patientLastReadAt' : 'clinicLastReadAt'] = readAt
+      return { status: 200, body: { conversation: conversationResponse(conversation, side) } }
+    },
+  },
+  {
+    method: 'PATCH',
+    path: /^\/conversations\/([^/]+)\/status$/,
+    // Only the front desk closes or reopens a conversation
+    handler: async (request, id) => {
+      const { denied: notStaff } = chatAccess(request, ['employee'])
+      if (notStaff) return notStaff
+      const { denied, conversation } = conversationAccess(request, id)
+      if (denied) return denied
+      const { status } = await readJson(request)
+      if (!['open', 'closed'].includes(status)) {
+        return { status: 400, body: { error: 'status must be open or closed' } }
+      }
+      conversation.status = status
+      conversation.updatedAt = new Date().toISOString()
+      return { status: 200, body: { conversation: conversationResponse(conversation, 'clinic') } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/patients\/([^/]+)\/attachments$/,

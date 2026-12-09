@@ -17,9 +17,9 @@ type AccountMenuProps = {
   labels: Dictionary['account']
 }
 
-// Who is signed in, with which role, links to their account and their area (the profile and
-// appointments of patients; the agenda and the patients of the front desk; a doctor's agenda,
-// schedule and time off) and the button to sign out
+// Who is signed in, with which role, links to their account and their area (the profile,
+// appointments and messages of patients; the agenda and the patients of the front desk; a
+// doctor's agenda, schedule and time off) and the button to sign out
 export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
   const dispatch = useAppDispatch()
   const router = useRouter()
@@ -50,7 +50,8 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
       >
         {labels.myAccount}
       </Link>
-      {/* The patient area: their profile and their appointments, where they also book */}
+      {/* The patient area: their profile, their appointments (where they also book) and their
+          chat with the front desk */}
       {user.role === 'patient' && (
         <>
           <Link
@@ -64,6 +65,12 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
           >
             {labels.myAppointments}
+          </Link>
+          <Link
+            href={`/${locale}/messages`}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            {labels.messages}
           </Link>
         </>
       )}

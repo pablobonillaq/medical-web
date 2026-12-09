@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 10 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records).
+> **Status:** in development. Phases 1 to 10 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records). Phase 11 (chat with the front desk) in progress.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -162,7 +162,7 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk)
 src/
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
@@ -184,6 +184,10 @@ src/
 │   └── types.ts           # roles, SessionUser and Session
 ├── catalog/
 │   └── catalog.ts         # the clinic's services and doctors, read from the API and cached for every visitor
+├── chat/
+│   ├── format.ts          # the date and time of a message, at the clinic and in each language
+│   ├── server.ts          # getMyConversation() and getLatestMessages(): the patient's conversation and its latest messages, on the server
+│   └── types.ts           # Conversation, ChatMessage and MessagePage, and the API's limits
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() and getSchedule(): the signed-in doctor's profile and week, on the server
 │   ├── schedule-rules.ts  # the API's rules for a week: times in steps of 5 minutes, the end after the start, no overlap
@@ -202,6 +206,7 @@ src/
 │       ├── forbidden.tsx  # 403 page, for a role that may not see a page
 │       ├── layout.tsx     # root layout: <html lang>, header, main region, footer, toasts
 │       ├── login/         # sign-in page
+│       ├── messages/      # the patient's chat with the front desk, patients only
 │       ├── profile/       # the patient's profile, their medical history (medical-history/), their files (files/) and who opened their record (access-log/), patients only
 │       ├── register/      # patient sign-up page
 │       ├── doctors/       # the clinic's doctors, filtered by service (public)
@@ -223,12 +228,14 @@ src/
 │   ├── attachment-upload-form.tsx # uploads a PDF or an image to a record, with its type
 │   ├── book-for-patient.tsx # the front desk books for a patient, with the same steps
 │   ├── booking-steps.tsx  # booking step by step: service, doctor and date, time; for patients and the front desk
+│   ├── chat-thread.tsx    # a conversation: the messages as a log (role="log"), older ones on request and the form to write
 │   ├── clinical-note-list.tsx # the clinical notes, their corrections and earlier versions; their author corrects them in a dialog
 │   ├── inline-script.tsx  # script that runs before the first paint, without React's warning
 │   ├── language-switcher.tsx # links to the same page in each language
 │   ├── main-nav.tsx       # the public sections of the site, marking the current one
 │   ├── medical-history-details.tsx # the medical history to read, and when and by whom it changed
 │   ├── medical-history-form.tsx # the treating doctor changes the medical history
+│   ├── my-chat.tsx        # the patient's own conversation with the front desk, behind requireSession
 │   ├── my-files.tsx       # the patient's own files, to upload and download, behind requireSession
 │   ├── my-medical-history.tsx # the patient's own medical history, behind requireSession
 │   ├── my-appointments.tsx # upcoming and past appointments, the history page by page
@@ -313,6 +320,7 @@ src/
 │   ├── api-status-slice.ts # whether the API answers, with the checkApiHealth thunk
 │   ├── appointment-changes-slice.ts # confirming and cancelling, with their thunks
 │   ├── booking-slice.ts   # booking an appointment, with the bookAppointment thunk
+│   ├── chat-slice.ts      # sending messages, loading older ones and marking as read, with the sendChatMessage, loadOlderMessages and markConversationRead thunks
 │   ├── hooks.ts           # typed useAppDispatch, useAppSelector and useAppStore
 │   ├── patient-registration-slice.ts # registering a patient, with the registerPatient thunk
 │   ├── clinical-notes-slice.ts # writing and correcting clinical notes, with the createNote and amendNote thunks

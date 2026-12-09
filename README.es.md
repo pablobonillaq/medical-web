@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 10 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico).
+> **Estado:** en desarrollo. Fases 1 a 10 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico). Fase 11 (chat con recepción) en curso.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -162,7 +162,7 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción)
 src/
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
@@ -184,6 +184,10 @@ src/
 │   └── types.ts           # roles, SessionUser y Session
 ├── catalog/
 │   └── catalog.ts         # los servicios y médicos de la clínica, leídos de la API y en caché para todos
+├── chat/
+│   ├── format.ts          # la fecha y hora de un mensaje, en la clínica y en cada idioma
+│   ├── server.ts          # getMyConversation() y getLatestMessages(): la conversación del paciente y sus últimos mensajes, en el servidor
+│   └── types.ts           # Conversation, ChatMessage y MessagePage, y los límites de la API
 ├── doctors/
 │   ├── schedule.ts        # getMyDoctorId() y getSchedule(): el perfil y la semana del médico con sesión, en el servidor
 │   ├── schedule-rules.ts  # las reglas de la API para una semana: horas en pasos de 5 minutos, el fin después del inicio, sin traslapes
@@ -202,6 +206,7 @@ src/
 │       ├── forbidden.tsx  # página 403, para un rol que no puede ver una página
 │       ├── layout.tsx     # layout raíz: <html lang>, encabezado, región principal, pie, avisos
 │       ├── login/         # página de inicio de sesión
+│       ├── messages/      # el chat del paciente con recepción, solo pacientes
 │       ├── profile/       # el perfil del paciente, sus antecedentes médicos (medical-history/), sus archivos (files/) y quién abrió su expediente (access-log/), solo pacientes
 │       ├── register/      # página de registro de pacientes
 │       ├── doctors/       # los médicos de la clínica, con filtro por servicio (pública)
@@ -223,12 +228,14 @@ src/
 │   ├── attachment-upload-form.tsx # sube un PDF o una imagen a un expediente, con su tipo
 │   ├── book-for-patient.tsx # recepción agenda por un paciente, con los mismos pasos
 │   ├── booking-steps.tsx  # agendar paso a paso: servicio, médico y fecha, horario; para pacientes y recepción
+│   ├── chat-thread.tsx    # una conversación: los mensajes como registro (role="log"), los anteriores a pedido y el formulario para escribir
 │   ├── clinical-note-list.tsx # las notas clínicas, sus correcciones y versiones anteriores; quien las escribió las corrige en un diálogo
 │   ├── inline-script.tsx  # script que corre antes del primer pintado, sin el aviso de React
 │   ├── language-switcher.tsx # enlaces a la misma página en cada idioma
 │   ├── main-nav.tsx       # las secciones públicas del sitio, marcando la actual
 │   ├── medical-history-details.tsx # los antecedentes médicos para leer, y cuándo y quién los cambió
 │   ├── medical-history-form.tsx # el médico tratante cambia los antecedentes médicos
+│   ├── my-chat.tsx        # la conversación del propio paciente con recepción, detrás de requireSession
 │   ├── my-files.tsx       # los archivos del propio paciente, para subir y descargar, detrás de requireSession
 │   ├── my-medical-history.tsx # los antecedentes médicos del propio paciente, detrás de requireSession
 │   ├── my-appointments.tsx # citas próximas y anteriores, el historial por páginas
@@ -313,6 +320,7 @@ src/
 │   ├── api-status-slice.ts # si la API responde, con el thunk checkApiHealth
 │   ├── appointment-changes-slice.ts # confirmar y cancelar, con sus thunks
 │   ├── booking-slice.ts   # agendar una cita, con el thunk bookAppointment
+│   ├── chat-slice.ts      # enviar mensajes, cargar los anteriores y marcar como leída, con los thunks sendChatMessage, loadOlderMessages y markConversationRead
 │   ├── hooks.ts           # useAppDispatch, useAppSelector y useAppStore tipados
 │   ├── patient-registration-slice.ts # registrar a un paciente, con el thunk registerPatient
 │   ├── clinical-notes-slice.ts # escribir y corregir notas clínicas, con los thunks createNote y amendNote
