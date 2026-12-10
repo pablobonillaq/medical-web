@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-// The fake API lists four services (scripts/fake-api.mjs); the home page shows the first three
+// The fake API starts with four services (scripts/fake-api.mjs); the home page shows the first
+// three. The administration tests add others, named so they sort after these three
 test('shows the first services and leads to all of them', async ({ page }) => {
   await page.goto('/es')
 
@@ -14,7 +15,7 @@ test('shows the first services and leads to all of them', async ({ page }) => {
   await services.getByRole('link', { name: 'Ver todos los servicios' }).click()
 
   await expect(page).toHaveURL('/es/services')
-  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(4)
+  await expect(page.getByRole('heading', { level: 2, name: 'Ultrasonido' })).toBeVisible()
 })
 
 test('leads to the doctors and to creating an account', async ({ page }) => {

@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testAdminUsers } from './admin'
+import { testAdminServices, testAdminUsers } from './admin'
 import { testConversation, testConversationPage, testMessages } from './chat'
 import {
   testAttachmentPage,
@@ -163,6 +163,26 @@ export const handlers = [
     const changes = (await request.json()) as object
     const user = testAdminUsers.find(({ id }) => id === params.id) ?? testAdminUsers[2]
     return HttpResponse.json({ user: { ...user, ...changes } })
+  }),
+  // The services the administrator changes in the browser
+  http.post('*/api/services', async ({ request }) => {
+    const body = (await request.json()) as object
+    return HttpResponse.json(
+      {
+        service: {
+          ...testAdminServices[0],
+          id: '0190a7b2-1111-7000-8000-000000000010',
+          active: true,
+          ...body,
+        },
+      },
+      { status: 201 },
+    )
+  }),
+  http.patch('*/api/services/:id', async ({ request, params }) => {
+    const changes = (await request.json()) as object
+    const service = testAdminServices.find(({ id }) => id === params.id) ?? testAdminServices[0]
+    return HttpResponse.json({ service: { ...service, ...changes } })
   }),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser

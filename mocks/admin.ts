@@ -1,4 +1,5 @@
-import type { AdminUser } from '@/admin/types'
+import type { AdminService, AdminUser } from '@/admin/types'
+import { testServices } from './catalog'
 import { testUsers } from './session'
 
 const account = (user: (typeof testUsers)[keyof typeof testUsers], createdAt: string) => ({
@@ -23,4 +24,24 @@ export const testAdminUsers: AdminUser[] = [
   account(testUsers.employee, '2026-11-15T16:00:00.000Z'),
   account(testUsers.doctor, '2026-11-10T16:00:00.000Z'),
   account(testUsers.patient, '2026-11-05T16:00:00.000Z'),
+]
+
+// The clinic's services as the administrator sees them, sorted by name: the active ones of the
+// catalog, and one the clinic no longer offers
+export const testAdminServices: AdminService[] = [
+  ...testServices.map((service) => ({
+    ...service,
+    active: true,
+    createdAt: '2026-11-01T16:00:00.000Z',
+    updatedAt: '2026-11-01T16:00:00.000Z',
+  })),
+  {
+    id: '0190a7b2-1111-7000-8000-000000000009',
+    name: 'Rayos X',
+    description: null,
+    durationMinutes: 15,
+    active: false,
+    createdAt: '2026-11-01T16:00:00.000Z',
+    updatedAt: '2026-11-20T16:00:00.000Z',
+  },
 ]

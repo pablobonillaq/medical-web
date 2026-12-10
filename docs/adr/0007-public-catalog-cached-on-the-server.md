@@ -19,6 +19,6 @@ The public pages show the clinic's services and doctors to anyone, without signi
 ## Consequences
 
 - The public pages load fast and keep working while the API is down, with the last cached catalog or a clear warning.
-- A change in the admin can take up to an hour to show, until the admin area (Phase 12) calls `revalidateTag`.
+- A change in the admin shows at once: after each change, the admin area calls the `refreshCatalog` Server Action (`src/catalog/actions.ts`), which expires the tag with `updateTag`. It does nothing unless the session is an administrator's.
 - Building with the API running prerenders the catalog; building without it leaves the list to be rendered on request. Both are valid.
 - Translating the catalog would need the API to store each text per language.

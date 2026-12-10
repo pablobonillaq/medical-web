@@ -21,11 +21,13 @@ test('the main navigation leads to the services, without signing in', async ({ p
 test('lists each service with its duration', async ({ page }) => {
   await page.goto('/es/services')
 
+  // The four of the fake API, sorted by name. The administration tests may add others
   const services = page.getByRole('main').getByRole('listitem')
-  await expect(services).toHaveCount(4)
+  for (const name of ['Consulta general', 'Electrocardiograma', 'Pediatría', 'Ultrasonido']) {
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  }
   await expect(services.first()).toContainText('Consulta general')
   await expect(services.first()).toContainText('Duración: 30 minutos')
-  await expect(page.getByRole('heading', { level: 2, name: 'Ultrasonido' })).toBeVisible()
 })
 
 test('in English, the catalog stays in Spanish and says so with lang', async ({ page }) => {

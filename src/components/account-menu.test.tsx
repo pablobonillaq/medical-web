@@ -122,12 +122,16 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/es/messages')
   })
 
-  it('links administrators to the accounts, and to no other area', () => {
+  it('links administrators to the accounts and the services, and to no other area', () => {
     renderMenu(es.account, 'es', testUsers.admin)
 
     expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute(
       'href',
       '/es/admin/users',
+    )
+    expect(screen.getByRole('link', { name: 'Catálogo de servicios' })).toHaveAttribute(
+      'href',
+      '/es/admin/services',
     )
     expect(screen.queryByRole('link', { name: 'Pacientes' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /^Mensajes/ })).not.toBeInTheDocument()

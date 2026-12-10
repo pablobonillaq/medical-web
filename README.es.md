@@ -163,10 +163,12 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas para la administración)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas y los servicios para la administración)
 src/
 ├── admin/
-│   ├── types.ts           # AdminUser y los roles que la administración da desde la página de usuarios
+│   ├── service-rules.ts   # las reglas de la API para un servicio, revisadas antes de enviar
+│   ├── services.ts        # getAllServices(): todos los servicios, también los que ya no se ofrecen, en el servidor
+│   ├── types.ts           # AdminUser, AdminService y los roles que la administración da desde la página de usuarios
 │   ├── user-rules.ts      # las reglas de la API para una cuenta del personal, revisadas antes de enviar
 │   └── users.ts           # getUsers(): las cuentas de la clínica, todas o las de un rol, en el servidor
 ├── api/
@@ -188,6 +190,7 @@ src/
 │   ├── token.ts           # cuándo vence el token de la sesión
 │   └── types.ts           # roles, SessionUser y Session
 ├── catalog/
+│   ├── actions.ts         # refreshCatalog(): Server Action que renueva el catálogo en caché tras un cambio de la administración
 │   └── catalog.ts         # los servicios y médicos de la clínica, leídos de la API y en caché para todos
 ├── chat/
 │   ├── format.ts          # la fecha y hora de un mensaje, en la clínica y en cada idioma
@@ -204,7 +207,7 @@ src/
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
 │   └── [lang]/            # todas las páginas, bajo /es o /en
-│       ├── admin/         # la administración: las cuentas de la clínica (users/), solo administración
+│       ├── admin/         # la administración: las cuentas de la clínica (users/) y sus servicios (services/), solo administración
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
@@ -222,6 +225,7 @@ src/
 │       └── page.tsx       # página de inicio
 ├── components/
 │   ├── access-log.tsx     # quién del personal abrió el expediente del paciente, por páginas
+│   ├── admin-service-list.tsx # todos los servicios para la administración, con sus botones y el formulario para agregar, detrás de requireSession
 │   ├── agenda-actions.tsx # confirmar una cita, o registrar la asistencia, desde la agenda
 │   ├── agenda-day.tsx     # las citas de un día, en la URL: de todos los médicos o de uno para recepción, las suyas para un médico
 │   ├── account-details.tsx # correo y rol de quien inició sesión, detrás de requireSession
@@ -272,6 +276,8 @@ src/
 │   ├── site-footer.tsx    # pie de cada página
 │   ├── session-expiry-dialog.tsx # avisa antes de que venza la sesión, y cuando venció
 │   ├── session-watcher.tsx # le pasa al store cuándo vence la sesión
+│   ├── service-actions.tsx # edita un servicio en un diálogo, y deja de ofrecerlo o lo ofrece de nuevo
+│   ├── service-form.tsx   # nombre, duración y descripción de un servicio, nuevo o para cambiarlo
 │   ├── slot-picker-form.tsx # los horarios libres, las notas y la reserva
 │   ├── staff-user-form.tsx # crea una cuenta de recepción o administración, con su contraseña inicial
 │   ├── service-list.tsx   # los servicios en tarjetas, o un aviso si la API no responde
@@ -330,6 +336,7 @@ src/
 │   └── types.ts           # Patient, PatientPage y el registro de accesos
 ├── store/
 │   ├── api-health-saga.ts # revisa la API cada minuto, espera más tras fallas, se pausa en pestañas ocultas
+│   ├── admin-services-slice.ts # agregar y cambiar servicios, con los thunks createService y updateService
 │   ├── agenda-slice.ts    # los cambios desde la agenda, con el thunk setAppointmentStatus
 │   ├── attachments-slice.ts # subir, revisar y anular archivos, con los thunks uploadAttachment, reviewAttachment y voidAttachment
 │   ├── api-status-slice.ts # si la API responde, con el thunk checkApiHealth

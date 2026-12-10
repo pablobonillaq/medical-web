@@ -253,6 +253,37 @@ const adminAccess = (request) => {
   return { user }
 }
 
+// The API's rules for a service (medical-api, services.schema.ts): the first problem, if any
+const serviceProblem = (data, { create }) => {
+  const { name, description, durationMinutes, active } = data
+  if (
+    (create || name !== undefined) &&
+    !(typeof name === 'string' && name.trim().length >= 2 && name.trim().length <= 100)
+  ) {
+    return 'Name must be between 2 and 100 characters'
+  }
+  if (
+    description !== undefined &&
+    description !== null &&
+    !(typeof description === 'string' && description.trim().length <= 500)
+  ) {
+    return 'Description must be at most 500 characters'
+  }
+  if (
+    (create || durationMinutes !== undefined) &&
+    !(
+      Number.isInteger(durationMinutes) &&
+      durationMinutes >= 5 &&
+      durationMinutes <= 480 &&
+      durationMinutes % 5 === 0
+    )
+  ) {
+    return 'durationMinutes must be a multiple of 5 from 5 to 480'
+  }
+  if (active !== undefined && typeof active !== 'boolean') return 'active must be true or false'
+  return null
+}
+
 // An account as the administrator sees it: never its password
 const adminView = ({ user, active, createdAt, updatedAt }) => ({
   ...user,
@@ -337,7 +368,41 @@ const routes = {
   }),
 
   // Public: anyone can see the services and doctors, as in the real API
-  'GET /services': () => ({ status: 200, body: { services } }),
+  // The administrator also sees the ones the clinic no longer offers (?includeInactive=true)
+  'GET /services': (request) => {
+    const withInactive =
+      new URL(request.url, 'http://localhost').searchParams.get('includeInactive') === 'true' &&
+      sessionUser(request)?.role === 'admin'
+    const listed = services
+      .filter(({ active }) => withInactive || active)
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+    return { status: 200, body: { services: listed } }
+  },
+
+  // A new service, for the administrator only, with the API's rules
+  'POST /services': async (request) => {
+    const { denied } = adminAccess(request)
+    if (denied) return denied
+    const data = await readJson(request)
+    const problem = serviceProblem(data, { create: true })
+    if (problem) return { status: 400, body: { error: problem } }
+    const name = data.name.trim()
+    if (services.some((other) => other.name === name)) {
+      return { status: 409, body: { error: 'A record with that value already exists' } }
+    }
+    const now = new Date().toISOString()
+    const created = {
+      id: randomUUID(),
+      name,
+      description: data.description?.trim() || null,
+      durationMinutes: data.durationMinutes,
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    }
+    services.push(created)
+    return { status: 201, body: { service: created } }
+  },
 
   // The staff (doctors included) also get the account of each doctor, as in the real API
   'GET /doctors': (request) => {
@@ -977,6 +1042,33 @@ const broadcast = (event, conversation, extra = {}) => {
 
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'PATCH',
+    path: /^\/services\/([^/]+)$/,
+    // Another name, description or duration, or the service offered or not anymore. Doctors and
+    // appointments keep it
+    handler: async (request, id) => {
+      const { denied } = adminAccess(request)
+      if (denied) return denied
+      const found = services.find((service) => service.id === id)
+      if (!found) return { status: 404, body: { error: 'Service not found' } }
+      const data = await readJson(request)
+      const problem = serviceProblem(data, { create: false })
+      if (problem) return { status: 400, body: { error: problem } }
+      const name = data.name?.trim()
+      if (name && services.some((other) => other.id !== id && other.name === name)) {
+        return { status: 409, body: { error: 'A record with that value already exists' } }
+      }
+      Object.assign(found, {
+        ...(name && { name }),
+        ...(data.description !== undefined && { description: data.description?.trim() || null }),
+        ...(data.durationMinutes !== undefined && { durationMinutes: data.durationMinutes }),
+        ...(data.active !== undefined && { active: data.active }),
+        updatedAt: new Date().toISOString(),
+      })
+      return { status: 200, body: { service: found } }
+    },
+  },
   {
     method: 'PATCH',
     path: /^\/users\/([^/]+)$/,

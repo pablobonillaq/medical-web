@@ -68,3 +68,62 @@ test('an administrator creates a front desk account, moves it and turns it off',
   })
   expect(login.status()).toBe(403)
 })
+
+test('an administrator adds a service, changes it and stops offering it, and the catalog follows', async ({
+  page,
+}) => {
+  // A service of its own for each browser, named to sort after the first three of the home page
+  const name = `Terapia ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
+  // The public list of services, as a visitor sees it, in another tab
+  const publicServices = async () => {
+    const visitor = await page.context().newPage()
+    await visitor.goto('/es/services')
+    await expect(visitor.getByRole('heading', { level: 2, name: 'Consulta general' })).toBeVisible()
+    return visitor
+  }
+  await page.goto('/es/login?next=%2Fes%2Faccount')
+  await signIn(page, ADMIN.email, ADMIN.password)
+  await expect(page).toHaveURL('/es/account')
+
+  await page.getByRole('banner').getByRole('link', { name: 'Catálogo de servicios' }).click()
+
+  await expect(page).toHaveURL('/es/admin/services')
+  await expectNoAccessibilityViolations(page)
+
+  // A new service
+  const add = page.getByRole('region', { name: 'Agregar un servicio' })
+  await expect(add.getByRole('button', { name: 'Agregar servicio' })).toBeEnabled()
+  await add.getByLabel(/^Nombre/).fill(name)
+  await add.getByLabel(/^Duración/).fill('40')
+  await add.getByLabel(/^Descripción/).fill('Sesión de prueba.')
+  await add.getByRole('button', { name: 'Agregar servicio' }).click()
+
+  await expect(page.getByText(`Agregamos ${name} al catálogo.`)).toBeVisible()
+  const row = page.getByRole('row').filter({ hasText: name })
+  await expect(row).toContainText('40 min')
+  await expect(row).toContainText('Se ofrece')
+  // Visitors see it at once: the cached catalog was refreshed
+  let visitor = await publicServices()
+  await expect(visitor.getByRole('heading', { level: 2, name })).toBeVisible()
+  await visitor.close()
+
+  // Another duration, in a dialog
+  await row.getByRole('button', { name: /^Editar/ }).click()
+  const dialog = page.getByRole('dialog', { name: `Editar ${name}` })
+  await dialog.getByLabel(/^Duración/).fill('50')
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  await expect(page.getByText(`Guardamos los cambios de ${name}.`)).toBeVisible()
+  await expect(dialog).toBeHidden()
+  await expect(row).toContainText('50 min')
+
+  // No longer offered: it stays here, and leaves the public catalog
+  await row.getByRole('button', { name: /^Dejar de ofrecer/ }).click()
+
+  await expect(page.getByText(`La clínica ya no ofrece ${name}.`, { exact: false })).toBeVisible()
+  await expect(row).toContainText('No se ofrece')
+  await expect(row.getByRole('button', { name: /^Ofrecer de nuevo/ })).toBeVisible()
+  await expectNoAccessibilityViolations(page)
+  visitor = await publicServices()
+  await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0)
+})

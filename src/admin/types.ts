@@ -14,3 +14,14 @@ export type AdminUser = {
   createdAt: string
   updatedAt: string
 }
+
+// A service as the administrator sees it: also the ones the clinic no longer offers
+export type AdminService = {
+  id: string
+  name: string
+  description: string | null
+  durationMinutes: number
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
