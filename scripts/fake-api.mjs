@@ -27,6 +27,14 @@ const doctorUser = {
   email: 'dra.garay@clinica.test',
   role: 'doctor',
 }
+
+// The administrator: manages the accounts
+const adminUser = {
+  id: '4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b',
+  email: 'admin@clinica.test',
+  role: 'admin',
+}
+
 // The doctor profile of each doctor's account, as the real API links them
 const doctorOfAccount = new Map([[doctorUser.id, '0190a7b2-2222-7000-8000-000000000001']])
 
@@ -147,11 +155,21 @@ const freeSlots = (doctorId, serviceId, date) => {
   }
 }
 
-// The accounts, by email. Patients who sign up in the tests are added here, in memory only
+// The accounts, by email. Patients who sign up and staff accounts the administrator creates in
+// the tests are added here, in memory only. An account turned off can't sign in
+const account = (user, password, createdAt = new Date().toISOString()) => ({
+  user,
+  password,
+  active: true,
+  createdAt,
+  updatedAt: createdAt,
+})
+
 const accounts = new Map([
-  [patient.email, { user: patient, password: PASSWORD }],
-  [employee.email, { user: employee, password: PASSWORD }],
-  [doctorUser.email, { user: doctorUser, password: PASSWORD }],
+  [adminUser.email, account(adminUser, PASSWORD, '2026-11-01T16:00:00.000Z')],
+  [employee.email, account(employee, PASSWORD, '2026-11-02T16:00:00.000Z')],
+  [doctorUser.email, account(doctorUser, PASSWORD, '2026-11-03T16:00:00.000Z')],
+  [patient.email, account(patient, PASSWORD, '2026-11-04T16:00:00.000Z')],
 ])
 
 // Each patient's profile, by the id of their account, as GET /patients/me answers it
@@ -223,6 +241,26 @@ for (const [days, status] of [
   appointments.set(appointment.id, { appointment, userId: null, patientId: walkIn.id })
 }
 
+// The administration (medical-api, users.service.ts)
+const STAFF_ROLES = ['admin', 'employee']
+
+const adminAccess = (request) => {
+  const user = sessionUser(request)
+  if (!user) return { denied: { status: 401, body: { error: 'Authentication required' } } }
+  if (user.role !== 'admin') {
+    return { denied: { status: 403, body: { error: 'Insufficient permissions' } } }
+  }
+  return { user }
+}
+
+// An account as the administrator sees it: never its password
+const adminView = ({ user, active, createdAt, updatedAt }) => ({
+  ...user,
+  active,
+  createdAt,
+  updatedAt,
+})
+
 // A token shaped like the API's, valid for an hour. The signature is fake: nothing checks it
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
 const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'))
@@ -248,7 +286,8 @@ const sessionUser = (request) => {
   if (!cookie) return null
   try {
     const { sub } = decode(cookie.slice(SESSION_COOKIE.length + 1).split('.')[1])
-    return [...accounts.values()].find(({ user }) => user.id === sub)?.user ?? null
+    const found = [...accounts.values()].find(({ user }) => user.id === sub)
+    return found?.active ? found.user : null
   } catch {
     return null
   }
@@ -271,7 +310,7 @@ const routes = {
     if (accounts.has(email)) return { status: 409, body: { error: 'Email is already registered' } }
 
     const user = { id: randomUUID(), email, role: 'patient' }
-    accounts.set(email, { user, password })
+    accounts.set(email, account(user, password))
     profiles.set(user.id, profile(user, data))
     return { status: 201, body: { patient: profiles.get(user.id) } }
   },
@@ -282,6 +321,7 @@ const routes = {
     if (!account || account.password !== password) {
       return { status: 401, body: { error: 'Invalid email or password' } }
     }
+    if (!account.active) return { status: 403, body: { error: 'Account is disabled' } }
     return {
       status: 200,
       body: { user: account.user },
@@ -479,6 +519,40 @@ const routes = {
         total: mine.length,
       },
     }
+  },
+
+  // The accounts, for the administrator only: all of them or those of one role, the newest first
+  'GET /users': (request) => {
+    const { denied } = adminAccess(request)
+    if (denied) return denied
+    const role = new URL(request.url, 'http://localhost').searchParams.get('role')
+    const users = [...accounts.values()]
+      .filter(({ user }) => !role || user.role === role)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(adminView)
+    return { status: 200, body: { users } }
+  },
+
+  // A front desk or administration account; doctors come with their profile, patients sign up
+  'POST /users': async (request) => {
+    const { denied } = adminAccess(request)
+    if (denied) return denied
+    const { email = '', password = '', role } = await readJson(request)
+    const normalized = String(email).trim().toLowerCase()
+    if (
+      !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(normalized) ||
+      String(password).length < 8 ||
+      String(password).length > 72 ||
+      !STAFF_ROLES.includes(role)
+    ) {
+      return { status: 400, body: { error: 'Validation failed' } }
+    }
+    if (accounts.has(normalized)) {
+      return { status: 409, body: { error: 'Email is already registered' } }
+    }
+    const created = account({ id: randomUUID(), email: normalized, role }, password)
+    accounts.set(normalized, created)
+    return { status: 201, body: { user: adminView(created) } }
   },
 
   'GET /auth/me': (request) => {
@@ -903,6 +977,38 @@ const broadcast = (event, conversation, extra = {}) => {
 
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'PATCH',
+    path: /^\/users\/([^/]+)$/,
+    // Another role for a staff account, or an account turned off or on. Not one's own account,
+    // and not the role of patients and doctors, as in the real API
+    handler: async (request, id) => {
+      const { denied, user } = adminAccess(request)
+      if (denied) return denied
+      if (user.id === id) {
+        return { status: 403, body: { error: 'You cannot modify your own account' } }
+      }
+      const found = [...accounts.values()].find((entry) => entry.user.id === id)
+      if (!found) return { status: 404, body: { error: 'User not found' } }
+      const { role, active } = await readJson(request)
+      if (
+        role !== undefined &&
+        (!STAFF_ROLES.includes(role) || !STAFF_ROLES.includes(found.user.role))
+      ) {
+        return {
+          status: 400,
+          body: { error: 'The role of patient and doctor accounts cannot be changed' },
+        }
+      }
+      if (role === undefined && typeof active !== 'boolean') {
+        return { status: 400, body: { error: 'Send at least one field: role or active' } }
+      }
+      if (role !== undefined) found.user.role = role
+      if (typeof active === 'boolean') found.active = active
+      found.updatedAt = new Date().toISOString()
+      return { status: 200, body: { user: adminView(found) } }
+    },
+  },
   {
     method: 'GET',
     path: /^\/conversations\/([^/]+)$/,

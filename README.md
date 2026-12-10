@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 11 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records, chat with the front desk).
+> **Status:** in development. Phases 1 to 11 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records, chat with the front desk). Phase 12 (administration) in progress.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -163,8 +163,12 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO; and the accounts for the administration)
 src/
+├── admin/
+│   ├── types.ts           # AdminUser and the roles the administration gives from the users page
+│   ├── user-rules.ts      # the API's rules for a staff account, checked before sending
+│   └── users.ts           # getUsers(): the clinic's accounts, all of them or those of one role, on the server
 ├── api/
 │   ├── client.ts          # fetch for /api: JSON in and out, errors as ApiError
 │   └── server.ts          # fetch for Server Components, with the visitor's session (never cached)
@@ -201,6 +205,7 @@ src/
 │   ├── globals.test.ts    # checks the WCAG contrast of every color pair, in both themes
 │   └── [lang]/            # every page, under /es or /en
 │       ├── [...rest]/     # any address that matches no page: a 404
+│       ├── admin/         # the administration: the clinic's accounts (users/), administrators only
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
 │       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/), time off (time-off/) and their patients' records (patients/[id]/), doctors only
@@ -268,6 +273,7 @@ src/
 │   ├── session-expiry-dialog.tsx # warns before the session ends, and says when it ended
 │   ├── session-watcher.tsx # hands the end of the session to the store
 │   ├── slot-picker-form.tsx # the free times, the notes and the booking
+│   ├── staff-user-form.tsx # creates a front desk or administration account, with its first password
 │   ├── service-list.tsx   # the services as cards, or a warning if the API is down
 │   ├── sign-in-link.tsx   # link to sign in that comes back to the current page
 │   ├── soap-fields.tsx    # the four parts of a note in SOAP order, for a new note and a correction
@@ -276,6 +282,8 @@ src/
 │   ├── time-off-form.tsx  # adds whole days off, with an optional reason
 │   ├── time-off-list.tsx  # the upcoming time off, each removed after a confirmation dialog
 │   ├── time-options.tsx   # the free times as radio buttons, to book and to reschedule
+│   ├── user-actions.tsx   # changes the role of a staff account, and turns it off (after a dialog) or on
+│   ├── user-directory.tsx # the accounts for the administration: by role in the URL, page by page, with their buttons and the form, behind requireSession
 │   └── ui/                # component library
 │       ├── alert.tsx      # info, success, warning and error messages, announced when needed
 │       ├── badge.tsx      # short labels such as an appointment status
@@ -337,6 +345,7 @@ src/
 │   ├── reschedule-slice.ts # moving an appointment, with the rescheduleAppointment thunk
 │   ├── schedule-slice.ts  # saving a doctor's weekly schedule, with the saveSchedule thunk
 │   ├── time-off-slice.ts  # adding and removing a doctor's time off, with the addTimeOff and removeTimeOff thunks
+│   ├── users-slice.ts     # creating staff accounts and changing them, with the createStaffUser and updateUser thunks
 │   ├── session-expiry-saga.ts # counts down to the end of the session: warning, then end
 │   ├── session-expiry-slice.ts # when the session ends and whether the warning is open
 │   ├── session-slice.ts   # who signed in, with the signIn, signUp and signOut thunks

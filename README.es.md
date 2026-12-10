@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 11 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción).
+> **Estado:** en desarrollo. Fases 1 a 11 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción). Fase 12 (administración) en curso.
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -163,8 +163,12 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas para la administración)
 src/
+├── admin/
+│   ├── types.ts           # AdminUser y los roles que la administración da desde la página de usuarios
+│   ├── user-rules.ts      # las reglas de la API para una cuenta del personal, revisadas antes de enviar
+│   └── users.ts           # getUsers(): las cuentas de la clínica, todas o las de un rol, en el servidor
 ├── api/
 │   ├── client.ts          # fetch para /api: JSON de ida y vuelta, errores como ApiError
 │   └── server.ts          # fetch para Server Components, con la sesión del visitante (sin caché)
@@ -200,6 +204,7 @@ src/
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
 │   └── [lang]/            # todas las páginas, bajo /es o /en
+│       ├── admin/         # la administración: las cuentas de la clínica (users/), solo administración
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
@@ -268,6 +273,7 @@ src/
 │   ├── session-expiry-dialog.tsx # avisa antes de que venza la sesión, y cuando venció
 │   ├── session-watcher.tsx # le pasa al store cuándo vence la sesión
 │   ├── slot-picker-form.tsx # los horarios libres, las notas y la reserva
+│   ├── staff-user-form.tsx # crea una cuenta de recepción o administración, con su contraseña inicial
 │   ├── service-list.tsx   # los servicios en tarjetas, o un aviso si la API no responde
 │   ├── sign-in-link.tsx   # enlace para iniciar sesión que regresa a la página actual
 │   ├── soap-fields.tsx    # los cuatro apartados de una nota en orden SOAP, para una nota nueva y una corrección
@@ -276,6 +282,8 @@ src/
 │   ├── time-off-form.tsx  # agrega días libres completos, con un motivo opcional
 │   ├── time-off-list.tsx  # los próximos días libres, cada uno se quita tras un diálogo de confirmación
 │   ├── time-options.tsx   # los horarios libres como botones de radio, para agendar y para mover
+│   ├── user-actions.tsx   # cambia el rol de una cuenta del personal, y la desactiva (tras un diálogo) o la activa
+│   ├── user-directory.tsx # las cuentas para la administración: por rol en la URL, por páginas, con sus botones y el formulario, detrás de requireSession
 │   └── ui/                # librería de componentes
 │       ├── alert.tsx      # mensajes de información, éxito, aviso y error, anunciados cuando hace falta
 │       ├── badge.tsx      # etiquetas cortas, como el estado de una cita
@@ -337,6 +345,7 @@ src/
 │   ├── reschedule-slice.ts # mover una cita, con el thunk rescheduleAppointment
 │   ├── schedule-slice.ts  # guardar el horario semanal de un médico, con el thunk saveSchedule
 │   ├── time-off-slice.ts  # agregar y quitar días libres de un médico, con los thunks addTimeOff y removeTimeOff
+│   ├── users-slice.ts     # crear cuentas del personal y cambiarlas, con los thunks createStaffUser y updateUser
 │   ├── session-expiry-saga.ts # cuenta regresiva al vencimiento: primero el aviso, luego el fin
 │   ├── session-expiry-slice.ts # cuándo vence la sesión y si el aviso está abierto
 │   ├── session-slice.ts   # quién inició sesión, con los thunks signIn, signUp y signOut

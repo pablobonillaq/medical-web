@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
+import { testAdminUsers } from './admin'
 import { testConversation, testConversationPage, testMessages } from './chat'
 import {
   testAttachmentPage,
@@ -148,6 +149,20 @@ export const handlers = [
   http.patch('*/api/conversations/:id/status', async ({ request }) => {
     const { status } = (await request.json()) as { status: 'open' | 'closed' }
     return HttpResponse.json({ conversation: { ...testConversation, status } })
+  }),
+  // The administration: the accounts, read on the server, and the changes the browser sends
+  http.get('*/users', () => HttpResponse.json({ users: testAdminUsers })),
+  http.post('*/api/users', async ({ request }) => {
+    const { email, role } = (await request.json()) as { email: string; role: 'admin' | 'employee' }
+    return HttpResponse.json(
+      { user: { ...testAdminUsers[2], id: '6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d', email, role } },
+      { status: 201 },
+    )
+  }),
+  http.patch('*/api/users/:id', async ({ request, params }) => {
+    const changes = (await request.json()) as object
+    const user = testAdminUsers.find(({ id }) => id === params.id) ?? testAdminUsers[2]
+    return HttpResponse.json({ user: { ...user, ...changes } })
   }),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser

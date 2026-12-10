@@ -7,7 +7,9 @@ type TableProps = ComponentProps<'table'> & {
 }
 
 // On a narrow screen the table scrolls sideways. The scroll area can take the focus and has a
-// name, so keyboard users can scroll it with the arrow keys (WCAG 2.1.1 and 1.4.10)
+// name, so keyboard users can scroll it with the arrow keys (WCAG 2.1.1 and 1.4.10). It is
+// "relative" so that the text for screen readers inside it (absolutely positioned) stays in it:
+// otherwise that text, at the far right of a wide table, made the whole page wider on phones
 export function Table({ caption, className, children, ...props }: TableProps) {
   const captionId = useId()
 
@@ -16,7 +18,7 @@ export function Table({ caption, className, children, ...props }: TableProps) {
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className="w-full overflow-x-auto rounded-lg border border-border bg-surface"
+      className="relative w-full overflow-x-auto rounded-lg border border-border bg-surface"
     >
       <table className={cn('w-full border-collapse text-left text-sm', className)} {...props}>
         <caption id={captionId} className="px-4 py-3 text-left text-base font-semibold">

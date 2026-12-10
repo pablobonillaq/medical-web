@@ -7,6 +7,7 @@ export const PROTECTED_PATHS = [
   '/messages',
   '/front-desk',
   '/doctor',
+  '/admin',
 ]
 
 export const isProtectedPath = (path: string) =>

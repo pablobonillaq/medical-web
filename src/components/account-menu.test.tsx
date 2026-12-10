@@ -122,6 +122,17 @@ describe('AccountMenu', () => {
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/es/messages')
   })
 
+  it('links administrators to the accounts, and to no other area', () => {
+    renderMenu(es.account, 'es', testUsers.admin)
+
+    expect(screen.getByRole('link', { name: 'Usuarios' })).toHaveAttribute(
+      'href',
+      '/es/admin/users',
+    )
+    expect(screen.queryByRole('link', { name: 'Pacientes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Mensajes/ })).not.toBeInTheDocument()
+  })
+
   it('signs out and goes to the home page', async () => {
     const user = userEvent.setup()
     server.use(http.post('*/api/auth/logout', () => new HttpResponse(null, { status: 204 })))

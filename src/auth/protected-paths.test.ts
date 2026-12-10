@@ -10,6 +10,7 @@ describe('isProtectedPath', () => {
     expect(isProtectedPath('/messages')).toBe(true)
     expect(isProtectedPath('/front-desk/patients')).toBe(true)
     expect(isProtectedPath('/doctor/agenda')).toBe(true)
+    expect(isProtectedPath('/admin/users')).toBe(true)
   })
 
   it('leaves the other pages open', () => {
