@@ -1,5 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { ADMIN, EMPLOYEE, expectNoAccessibilityViolations, signIn } from './helpers'
+
+// A public page as a visitor sees it, in another tab, loaded again until it shows the change.
+// The browsers run at once and share the Next.js cache: a render of the page that another test's
+// visitor started before the administrator saved can still be served for a moment
+const asVisitor = async (page: Page, path: string, check: (visitor: Page) => Promise<void>) => {
+  const visitor = await page.context().newPage()
+  await expect(async () => {
+    await visitor.goto(path)
+    await check(visitor)
+  }).toPass({ timeout: 15_000 })
+  await visitor.close()
+}
 
 test('a visitor without a session goes to sign in first', async ({ page }) => {
   await page.goto('/es/admin/users')
@@ -74,13 +86,14 @@ test('an administrator adds a service, changes it and stops offering it, and the
 }) => {
   // A service of its own for each browser, named to sort after the first three of the home page
   const name = `Terapia ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
-  // The public list of services, as a visitor sees it, in another tab
-  const publicServices = async () => {
-    const visitor = await page.context().newPage()
-    await visitor.goto('/es/services')
-    await expect(visitor.getByRole('heading', { level: 2, name: 'Consulta general' })).toBeVisible()
-    return visitor
-  }
+  // The public list of services, once it has loaded
+  const publicServices = (check: (visitor: Page) => Promise<void>) =>
+    asVisitor(page, '/es/services', async (visitor) => {
+      await expect(
+        visitor.getByRole('heading', { level: 2, name: 'Consulta general' }),
+      ).toBeVisible()
+      await check(visitor)
+    })
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, ADMIN.email, ADMIN.password)
   await expect(page).toHaveURL('/es/account')
@@ -103,9 +116,9 @@ test('an administrator adds a service, changes it and stops offering it, and the
   await expect(row).toContainText('40 min')
   await expect(row).toContainText('Se ofrece')
   // Visitors see it at once: the cached catalog was refreshed
-  let visitor = await publicServices()
-  await expect(visitor.getByRole('heading', { level: 2, name })).toBeVisible()
-  await visitor.close()
+  await publicServices(async (visitor) => {
+    await expect(visitor.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 2_000 })
+  })
 
   // Another duration, in a dialog
   await row.getByRole('button', { name: /^Editar/ }).click()
@@ -124,8 +137,11 @@ test('an administrator adds a service, changes it and stops offering it, and the
   await expect(row).toContainText('No se ofrece')
   await expect(row.getByRole('button', { name: /^Ofrecer de nuevo/ })).toBeVisible()
   await expectNoAccessibilityViolations(page)
-  visitor = await publicServices()
-  await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0)
+  await publicServices(async (visitor) => {
+    await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0, {
+      timeout: 2_000,
+    })
+  })
 })
 
 test('an administrator adds a doctor, gives them a service and changes them, and the directory follows', async ({
@@ -137,15 +153,14 @@ test('an administrator adds a doctor, gives them a service and changes them, and
   const name = `Elena ${lastName}`
   const email = `dra.prueba.${unique}@clinica.test`
   const licenseNumber = unique.slice(-8)
-  // The public directory, as a visitor sees it, in another tab, once it has streamed in
-  const publicDoctors = async () => {
-    const visitor = await page.context().newPage()
-    await visitor.goto('/es/doctors')
-    await expect(visitor.getByRole('status').filter({ hasText: 'médicos' })).toHaveText(
-      /^\d+ médicos$/,
-    )
-    return visitor
-  }
+  // The public directory, once it has streamed in
+  const publicDoctors = (check: (visitor: Page) => Promise<void>) =>
+    asVisitor(page, '/es/doctors', async (visitor) => {
+      await expect(visitor.getByRole('status').filter({ hasText: 'médicos' })).toHaveText(
+        /^\d+ médicos$/,
+      )
+      await check(visitor)
+    })
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, ADMIN.email, ADMIN.password)
   await expect(page).toHaveURL('/es/account')
@@ -184,11 +199,13 @@ test('an administrator adds a doctor, gives them a service and changes them, and
   await expect(page.getByText(`Guardamos los servicios de ${name}.`)).toBeVisible()
   await expect(services).toBeHidden()
   await expect(row).toContainText('Pediatría')
-  let visitor = await publicDoctors()
-  const card = visitor.getByRole('listitem').filter({ hasText: name })
-  await expect(card).toContainText(`Cédula profesional: ${licenseNumber}`)
-  await expect(card.getByRole('list', { name: 'Servicios' })).toContainText('Pediatría')
-  await visitor.close()
+  await publicDoctors(async (visitor) => {
+    const card = visitor.getByRole('listitem').filter({ hasText: name })
+    await expect(card).toContainText(`Cédula profesional: ${licenseNumber}`, { timeout: 2_000 })
+    await expect(card.getByRole('list', { name: 'Servicios' })).toContainText('Pediatría', {
+      timeout: 2_000,
+    })
+  })
 
   // Another specialty
   await row.getByRole('button', { name: /^Editar perfil/ }).click()
@@ -212,6 +229,9 @@ test('an administrator adds a doctor, gives them a service and changes them, and
     .click()
 
   await expect(page.getByText(`Desactivaste la cuenta de ${email}.`)).toBeVisible()
-  visitor = await publicDoctors()
-  await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0)
+  await publicDoctors(async (visitor) => {
+    await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0, {
+      timeout: 2_000,
+    })
+  })
 })

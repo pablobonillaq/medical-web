@@ -36,6 +36,19 @@ export const expectNoAccessibilityViolations = async (page: Page) => {
   expect(problems).toEqual([])
 }
 
+// The date at the clinic (Mexico City, UTC-6 all year) in a number of days, as <input type="date">
+// writes it. The fake API puts its appointments on the clinic's days, and CI runs in UTC: from
+// 18:00 at the clinic, the runner's own date is already the next day
+export const clinicDayIn = (days: number) =>
+  new Date(Date.now() - 6 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)
+
+// A word no other test uses, in letters only: the time and a random number with each digit as a
+// letter, so a search by phone digits never finds a patient by their name
+export const uniqueWord = () =>
+  [...`${Date.now()}${Math.floor(Math.random() * 1e4)}`]
+    .map((digit) => 'abcdefghij'[Number(digit)])
+    .join('')
+
 // The fictitious accounts the fake API accepts (scripts/fake-api.mjs)
 export const PATIENT = { email: 'paciente@test.com', password: '12345678' }
 export const EMPLOYEE = { email: 'recepcion@clinica.test', password: '12345678' }

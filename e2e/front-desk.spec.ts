@@ -1,5 +1,11 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
+import {
+  EMPLOYEE,
+  expectNoAccessibilityViolations,
+  newPatient,
+  signIn,
+  uniqueWord,
+} from './helpers'
 
 // Signs in with the front desk's fictitious account
 const signInAsFrontDesk = async (page: Page) => {
@@ -102,7 +108,7 @@ test('the front desk registers a patient without an account, and opens their fil
   page,
 }) => {
   // A last name of its own: the tests of every browser register patients at once
-  const lastName = `Rivas ${Date.now().toString(36)}`
+  const lastName = `Rivas ${uniqueWord()}`
   await openPatients(page)
   await page.getByRole('link', { name: 'Registrar paciente' }).click()
   await expect(page).toHaveURL('/es/front-desk/patients/new')

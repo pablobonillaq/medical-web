@@ -1,5 +1,5 @@
 import { expect, test, type TestInfo } from '@playwright/test'
-import { DOCTOR, expectNoAccessibilityViolations, signIn } from './helpers'
+import { clinicDayIn, DOCTOR, expectNoAccessibilityViolations, signIn } from './helpers'
 
 test('a visitor without a session goes to sign in first', async ({ page }) => {
   await page.goto('/es/doctor/agenda')
@@ -11,9 +11,7 @@ test('a doctor sees their own day, without changing what is not theirs to change
   page,
 }) => {
   // The fake API starts with a consultation of Ramón Ortega Salas with Ana Garay in 5 days
-  const date = new Date()
-  date.setDate(date.getDate() + 5)
-  const day = date.toLocaleDateString('en-CA')
+  const day = clinicDayIn(5)
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, DOCTOR.email, DOCTOR.password)
   await expect(page).toHaveURL('/es/account')

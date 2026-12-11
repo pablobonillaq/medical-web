@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { DOCTOR, EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
+import {
+  clinicDayIn,
+  DOCTOR,
+  EMPLOYEE,
+  expectNoAccessibilityViolations,
+  newPatient,
+  signIn,
+} from './helpers'
 
 // The description of a term in the medical history's list
 const described = (page: Page, term: string) =>
@@ -15,12 +22,10 @@ const pdf = (name: string) => ({
 // Ana Garay signs in and opens Ramón Ortega Salas's record from her agenda: the fake API starts
 // with a consultation of his with her in 5 days
 const openRamonsRecord = async (page: Page) => {
-  const date = new Date()
-  date.setDate(date.getDate() + 5)
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, DOCTOR.email, DOCTOR.password)
   await expect(page).toHaveURL('/es/account')
-  await page.goto(`/es/doctor/agenda?date=${date.toLocaleDateString('en-CA')}`)
+  await page.goto(`/es/doctor/agenda?date=${clinicDayIn(5)}`)
 
   await page.getByRole('link', { name: 'Ramón Ortega Salas' }).click()
 
@@ -152,12 +157,10 @@ test('the front desk uploads a file to a patient, without opening it', async ({
 }, testInfo) => {
   const name = `referencia-${testInfo.project.name}-${testInfo.repeatEachIndex}.pdf`
   // The fake API starts with a consultation of Ramón Ortega Salas in 5 days
-  const date = new Date()
-  date.setDate(date.getDate() + 5)
   await page.goto('/es/login?next=%2Fes%2Faccount')
   await signIn(page, EMPLOYEE.email, EMPLOYEE.password)
   await expect(page).toHaveURL('/es/account')
-  await page.goto(`/es/front-desk/agenda?date=${date.toLocaleDateString('en-CA')}`)
+  await page.goto(`/es/front-desk/agenda?date=${clinicDayIn(5)}`)
   await page.getByRole('link', { name: 'Ramón Ortega Salas' }).click()
   const files = page.getByRole('region', { name: 'Archivos' })
   await expect(files.getByRole('button', { name: 'Subir archivo' })).toBeEnabled()

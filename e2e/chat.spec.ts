@@ -1,10 +1,16 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { EMPLOYEE, expectNoAccessibilityViolations, newPatient, signIn } from './helpers'
+import {
+  EMPLOYEE,
+  expectNoAccessibilityViolations,
+  newPatient,
+  signIn,
+  uniqueWord,
+} from './helpers'
 
 // A patient of its own writes to the front desk through the API. Their last name is theirs
 // alone: the tests of every browser share the fake API, and its inbox
 const patientWrites = async (request: APIRequestContext, body: string) => {
-  const lastName = `Ríos ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
+  const lastName = `Ríos ${uniqueWord()}`
   const email = `luz.${Date.now()}.${Math.floor(Math.random() * 1e6)}@test.com`
   const registered = await request.post('/api/auth/register', {
     data: {
