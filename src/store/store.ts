@@ -21,6 +21,7 @@ import { attachmentsSlice } from './attachments-slice'
 import { chatSlice } from './chat-slice'
 import { usersSlice } from './users-slice'
 import { adminServicesSlice } from './admin-services-slice'
+import { adminDoctorsSlice } from './admin-doctors-slice'
 
 // Each slice keeps its state under its own name: state.apiStatus, state.session
 const rootReducer = combineSlices(
@@ -41,6 +42,7 @@ const rootReducer = combineSlices(
   chatSlice,
   usersSlice,
   adminServicesSlice,
+  adminDoctorsSlice,
 )
 
 export type RootState = ReturnType<typeof rootReducer>

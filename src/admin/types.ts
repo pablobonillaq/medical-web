@@ -25,3 +25,19 @@ export type AdminService = {
   createdAt: string
   updatedAt: string
 }
+
+// A doctor as the administrator sees it: the profile, the account (email and status, changed
+// from the users page) and every service it offers, also the ones no longer offered
+export type AdminDoctor = {
+  id: string
+  userId: string
+  firstName: string
+  lastName: string
+  specialty: string
+  licenseNumber: string
+  email: string
+  active: boolean
+  createdAt: string
+  updatedAt: string
+  services: AdminService[]
+}

@@ -35,8 +35,24 @@ const adminUser = {
   role: 'admin',
 }
 
+// The accounts of the other two doctors, so the administrator sees each doctor's email and status
+const moralesUser = {
+  id: '5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d',
+  email: 'dra.morales@clinica.test',
+  role: 'doctor',
+}
+const ruizUser = {
+  id: '6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e',
+  email: 'dr.ruiz@clinica.test',
+  role: 'doctor',
+}
+
 // The doctor profile of each doctor's account, as the real API links them
-const doctorOfAccount = new Map([[doctorUser.id, '0190a7b2-2222-7000-8000-000000000001']])
+const doctorOfAccount = new Map([
+  [doctorUser.id, '0190a7b2-2222-7000-8000-000000000001'],
+  [moralesUser.id, '0190a7b2-2222-7000-8000-000000000002'],
+  [ruizUser.id, '0190a7b2-2222-7000-8000-000000000003'],
+])
 
 const PASSWORD = '12345678'
 
@@ -57,19 +73,19 @@ const services = [
   service(4, 'Ultrasonido', null, 45),
 ]
 
-// The active doctors as a visitor sees them: the public profile, sorted by last name
+// The clinic's doctors, sorted by last name. Each one keeps the services it offers as the
+// appointments use them; GET /doctors shows them to visitors and to the staff
 const offering = (...ids) => services.filter((_, index) => ids.includes(index + 1))
+const serviceOfDoctor = ({ id, name, durationMinutes }) => ({ id, name, durationMinutes })
 const doctor = (id, firstName, lastName, specialty, licenseNumber, serviceIds) => ({
   id: `0190a7b2-2222-7000-8000-00000000000${id}`,
   firstName,
   lastName,
   specialty,
   licenseNumber,
-  services: offering(...serviceIds).map(({ id, name, durationMinutes }) => ({
-    id,
-    name,
-    durationMinutes,
-  })),
+  createdAt: '2026-11-03T16:00:00.000Z',
+  updatedAt: '2026-11-03T16:00:00.000Z',
+  services: offering(...serviceIds).map(serviceOfDoctor),
 })
 const doctors = [
   doctor(1, 'Ana', 'Garay', 'Medicina general', '12345678', [1, 2]),
@@ -170,6 +186,8 @@ const accounts = new Map([
   [employee.email, account(employee, PASSWORD, '2026-11-02T16:00:00.000Z')],
   [doctorUser.email, account(doctorUser, PASSWORD, '2026-11-03T16:00:00.000Z')],
   [patient.email, account(patient, PASSWORD, '2026-11-04T16:00:00.000Z')],
+  [moralesUser.email, account(moralesUser, PASSWORD, '2026-11-03T16:00:00.000Z')],
+  [ruizUser.email, account(ruizUser, PASSWORD, '2026-11-03T16:00:00.000Z')],
 ])
 
 // Each patient's profile, by the id of their account, as GET /patients/me answers it
@@ -282,6 +300,62 @@ const serviceProblem = (data, { create }) => {
   }
   if (active !== undefined && typeof active !== 'boolean') return 'active must be true or false'
   return null
+}
+
+// The API's rules for a doctor's profile (medical-api, doctors.schema.ts): the first problem
+const doctorProblem = (data, { create }) => {
+  const text = (value, min, max) =>
+    typeof value === 'string' && value.trim().length >= min && value.trim().length <= max
+  for (const field of ['firstName', 'lastName']) {
+    if ((create || data[field] !== undefined) && !text(data[field], 2, 80)) {
+      return `${field} must have 2 to 80 characters`
+    }
+  }
+  if ((create || data.specialty !== undefined) && !text(data.specialty, 2, 100)) {
+    return 'specialty must have 2 to 100 characters'
+  }
+  if (
+    (create || data.licenseNumber !== undefined) &&
+    !(typeof data.licenseNumber === 'string' && /^\d{7,8}$/.test(data.licenseNumber.trim()))
+  ) {
+    return 'licenseNumber must have 7 or 8 digits'
+  }
+  return null
+}
+
+// The account of a doctor's profile
+const accountOfDoctor = (doctorId) => {
+  const [userId] = [...doctorOfAccount].find(([, id]) => id === doctorId) ?? []
+  return [...accounts.values()].find(({ user }) => user.id === userId)
+}
+// What visitors see: no account data, and only the services the clinic still offers
+const publicDoctor = ({
+  id,
+  firstName,
+  lastName,
+  specialty,
+  licenseNumber,
+  services: offered,
+}) => ({
+  id,
+  firstName,
+  lastName,
+  specialty,
+  licenseNumber,
+  services: offered.filter(({ id: serviceId }) =>
+    services.some((service) => service.id === serviceId && service.active),
+  ),
+})
+// What the staff see: the account too, and every service with its status
+const staffDoctor = ({ services: offered, ...doctor }) => {
+  const owner = accountOfDoctor(doctor.id)
+  return {
+    ...doctor,
+    userId: owner.user.id,
+    email: owner.user.email,
+    active: owner.active,
+    services: offered.map(({ id }) => services.find((service) => service.id === id)),
+  }
 }
 
 // An account as the administrator sees it: never its password
@@ -404,16 +478,59 @@ const routes = {
     return { status: 201, body: { service: created } }
   },
 
-  // The staff (doctors included) also get the account of each doctor, as in the real API
+  // Visitors and patients get the public profile of the doctors whose account is active; the
+  // staff (doctors included) the whole record, and the administrator also the inactive ones
+  // (?includeInactive=true), as in the real API
   'GET /doctors': (request) => {
     const user = sessionUser(request)
-    if (!user || user.role === 'patient') return { status: 200, body: { doctors } }
-    const accountOf = (doctorId) =>
-      [...doctorOfAccount].find(([, id]) => id === doctorId)?.[0] ?? `account-of-${doctorId}`
-    return {
-      status: 200,
-      body: { doctors: doctors.map((doctor) => ({ ...doctor, userId: accountOf(doctor.id) })) },
+    const staff = user && user.role !== 'patient'
+    const withInactive =
+      new URL(request.url, 'http://localhost').searchParams.get('includeInactive') === 'true' &&
+      user?.role === 'admin'
+    const listed = doctors
+      .filter((doctor) => withInactive || accountOfDoctor(doctor.id)?.active)
+      .sort((a, b) =>
+        `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'es'),
+      )
+      .map((doctor) => (staff ? staffDoctor(doctor) : publicDoctor(doctor)))
+    return { status: 200, body: { doctors: listed } }
+  },
+
+  // A doctor's account and profile at once, for the administrator only, with the API's rules
+  'POST /doctors': async (request) => {
+    const { denied } = adminAccess(request)
+    if (denied) return denied
+    const data = await readJson(request)
+    const email = String(data.email ?? '')
+      .trim()
+      .toLowerCase()
+    const problem =
+      (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && 'Email must be valid') ||
+      (!(String(data.password ?? '').length >= 8 && String(data.password).length <= 72) &&
+        'Password must have 8 to 72 characters') ||
+      doctorProblem(data, { create: true })
+    if (problem) return { status: 400, body: { error: problem } }
+    if (accounts.has(email)) return { status: 409, body: { error: 'Email is already registered' } }
+    if (doctors.some(({ licenseNumber }) => licenseNumber === data.licenseNumber.trim())) {
+      return { status: 409, body: { error: 'License number is already registered' } }
     }
+    const created = account({ id: randomUUID(), email, role: 'doctor' }, data.password)
+    accounts.set(email, created)
+    const now = created.createdAt
+    const profile = {
+      id: randomUUID(),
+      firstName: data.firstName.trim(),
+      lastName: data.lastName.trim(),
+      specialty: data.specialty.trim(),
+      licenseNumber: data.licenseNumber.trim(),
+      createdAt: now,
+      updatedAt: now,
+      services: [],
+    }
+    doctors.push(profile)
+    doctorOfAccount.set(created.user.id, profile.id)
+    schedules.set(profile.id, [])
+    return { status: 201, body: { doctor: staffDoctor(profile) } }
   },
 
   // Only the signed-in patient's own profile
@@ -1042,6 +1159,56 @@ const broadcast = (event, conversation, extra = {}) => {
 
 // Routes with an id in the path: the handler gets it after the request
 const routesWithId = [
+  {
+    method: 'PATCH',
+    path: /^\/doctors\/([^/]+)$/,
+    // Another name, specialty or license number. The account is turned off or on from /users
+    handler: async (request, id) => {
+      const { denied } = adminAccess(request)
+      if (denied) return denied
+      const found = doctors.find((doctor) => doctor.id === id)
+      if (!found) return { status: 404, body: { error: 'Doctor not found' } }
+      const data = await readJson(request)
+      const problem = doctorProblem(data, { create: false })
+      if (problem) return { status: 400, body: { error: problem } }
+      const licenseNumber = data.licenseNumber?.trim()
+      if (
+        licenseNumber &&
+        doctors.some((other) => other.id !== id && other.licenseNumber === licenseNumber)
+      ) {
+        return { status: 409, body: { error: 'A record with that value already exists' } }
+      }
+      for (const field of ['firstName', 'lastName', 'specialty', 'licenseNumber']) {
+        if (data[field] !== undefined) found[field] = data[field].trim()
+      }
+      found.updatedAt = new Date().toISOString()
+      return { status: 200, body: { doctor: staffDoctor(found) } }
+    },
+  },
+  {
+    method: 'PUT',
+    path: /^\/doctors\/([^/]+)\/services$/,
+    // The services a doctor offers, all at once: only services the clinic offers
+    handler: async (request, id) => {
+      const { denied } = adminAccess(request)
+      if (denied) return denied
+      const found = doctors.find((doctor) => doctor.id === id)
+      if (!found) return { status: 404, body: { error: 'Doctor not found' } }
+      const { serviceIds } = await readJson(request)
+      if (!Array.isArray(serviceIds) || serviceIds.length > 50) {
+        return { status: 400, body: { error: 'serviceIds must be an array' } }
+      }
+      const chosen = [...new Set(serviceIds)].map((serviceId) =>
+        services.find((service) => service.id === serviceId && service.active),
+      )
+      if (chosen.some((service) => !service)) {
+        return { status: 400, body: { error: 'Some services do not exist or are inactive' } }
+      }
+      found.services = chosen.map(serviceOfDoctor)
+      found.updatedAt = new Date().toISOString()
+      return { status: 200, body: { doctor: staffDoctor(found) } }
+    },
+  },
   {
     method: 'PATCH',
     path: /^\/services\/([^/]+)$/,

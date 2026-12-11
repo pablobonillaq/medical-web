@@ -127,3 +127,91 @@ test('an administrator adds a service, changes it and stops offering it, and the
   visitor = await publicServices()
   await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0)
 })
+
+test('an administrator adds a doctor, gives them a service and changes them, and the directory follows', async ({
+  page,
+}) => {
+  // A doctor of their own for each browser: a last name, an email and a license nobody else has
+  const unique = `${Date.now()}${Math.floor(Math.random() * 1e4)}`
+  const lastName = `Prueba ${[...unique.slice(-6)].map((digit) => 'abcdefghij'[+digit]).join('')}`
+  const name = `Elena ${lastName}`
+  const email = `dra.prueba.${unique}@clinica.test`
+  const licenseNumber = unique.slice(-8)
+  // The public directory, as a visitor sees it, in another tab, once it has streamed in
+  const publicDoctors = async () => {
+    const visitor = await page.context().newPage()
+    await visitor.goto('/es/doctors')
+    await expect(visitor.getByRole('status').filter({ hasText: 'médicos' })).toHaveText(
+      /^\d+ médicos$/,
+    )
+    return visitor
+  }
+  await page.goto('/es/login?next=%2Fes%2Faccount')
+  await signIn(page, ADMIN.email, ADMIN.password)
+  await expect(page).toHaveURL('/es/account')
+
+  await page.getByRole('banner').getByRole('link', { name: 'Equipo médico' }).click()
+
+  await expect(page).toHaveURL('/es/admin/doctors')
+  await expect(page.getByRole('row').filter({ hasText: 'Ana Garay' })).toContainText('12345678')
+  await expectNoAccessibilityViolations(page)
+
+  // A new doctor, with the account they sign in with
+  const add = page.getByRole('region', { name: 'Agregar un médico' })
+  await expect(add.getByRole('button', { name: 'Agregar médico' })).toBeEnabled()
+  await add.getByLabel(/^Nombre/).fill('Elena')
+  await add.getByLabel(/^Apellidos/).fill(lastName)
+  await add.getByLabel(/^Especialidad/).fill('Medicina interna')
+  await add.getByLabel(/^Cédula/).fill(licenseNumber)
+  await add.getByLabel(/^Correo/).fill(email)
+  await add.getByLabel(/^Contraseña/).fill('una-contraseña-de-prueba')
+  await add.getByRole('button', { name: 'Agregar médico' }).click()
+
+  await expect(page.getByText(`Agregamos a ${name} al equipo médico.`)).toBeVisible()
+  const row = page.getByRole('row').filter({ hasText: email })
+  await expect(row).toContainText(licenseNumber)
+  await expect(row).toContainText('Ninguno')
+  await expect(row).toContainText('Activa')
+
+  // The services they offer, in a dialog: visitors see them at once. Pediatría, because the
+  // other tests count on Luis Ruiz being the only one for Ultrasonido and Ana Garay for
+  // Electrocardiograma
+  await row.getByRole('button', { name: /^Servicios/ }).click()
+  const services = page.getByRole('dialog', { name: `Servicios de ${name}` })
+  await services.getByRole('checkbox', { name: 'Pediatría' }).check()
+  await services.getByRole('button', { name: 'Guardar servicios' }).click()
+
+  await expect(page.getByText(`Guardamos los servicios de ${name}.`)).toBeVisible()
+  await expect(services).toBeHidden()
+  await expect(row).toContainText('Pediatría')
+  let visitor = await publicDoctors()
+  const card = visitor.getByRole('listitem').filter({ hasText: name })
+  await expect(card).toContainText(`Cédula profesional: ${licenseNumber}`)
+  await expect(card.getByRole('list', { name: 'Servicios' })).toContainText('Pediatría')
+  await visitor.close()
+
+  // Another specialty
+  await row.getByRole('button', { name: /^Editar perfil/ }).click()
+  const profile = page.getByRole('dialog', { name: `Perfil de ${name}` })
+  await profile.getByLabel(/^Especialidad/).fill('Cardiología')
+  await profile.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  await expect(page.getByText(`Guardamos los cambios de ${name}.`)).toBeVisible()
+  await expect(profile).toBeHidden()
+  await expect(row).toContainText('Cardiología')
+  await expectNoAccessibilityViolations(page)
+
+  // Their account is turned off with the other accounts: they leave the public directory
+  await page.getByRole('main').getByRole('link', { name: 'Usuarios' }).click()
+  await expect(page).toHaveURL('/es/admin/users?role=doctor')
+  const account = page.getByRole('row').filter({ hasText: email })
+  await account.getByRole('button', { name: /^Desactivar/ }).click()
+  await page
+    .getByRole('dialog', { name: '¿Desactivar esta cuenta?' })
+    .getByRole('button', { name: 'Sí, desactivar' })
+    .click()
+
+  await expect(page.getByText(`Desactivaste la cuenta de ${email}.`)).toBeVisible()
+  visitor = await publicDoctors()
+  await expect(visitor.getByRole('heading', { level: 2, name })).toHaveCount(0)
+})

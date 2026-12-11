@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { AdminUser } from '@/admin/types'
+import { refreshCatalog } from '@/catalog/actions'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -24,7 +25,8 @@ type UserActionsProps = {
 }
 
 // The buttons of one account: another role for a staff account, and turning it off (after
-// confirming) or on again. After a change, router.refresh() reads the list again. Each button
+// confirming) or on again. After a change, router.refresh() reads the list again; a doctor's
+// account also refreshes the public catalog, which lists only active doctors. Each button
 // keeps its place while its text changes, so the focus stays on it
 export function UserActions({ user, labels, roles }: UserActionsProps) {
   const dispatch = useAppDispatch()
@@ -50,6 +52,8 @@ export function UserActions({ user, labels, roles }: UserActionsProps) {
             : labels.deactivated
       showToast({ title: message.replace('{email}', user.email), variant: 'success' })
       setConfirming(false)
+      // Only their account can change (doctors have no other role)
+      if (user.role === 'doctor') await refreshCatalog('doctors')
       router.refresh()
     }
   }

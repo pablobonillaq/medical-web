@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw/http'
 import { useRouter } from 'next/navigation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AdminUser } from '@/admin/types'
+import { refreshCatalog } from '@/catalog/actions'
 import { ToastProvider } from '@/components/ui/toast'
 import { es } from '@/i18n/dictionaries/es'
 import { StoreProvider } from '@/store/store-provider'
@@ -14,9 +15,13 @@ import { UserActions } from './user-actions'
 // Outside Next.js there is no router: the test checks that the list is read again
 vi.mock('next/navigation', () => ({ useRouter: vi.fn() }))
 
+// The Server Action that refreshes the public catalog
+vi.mock('@/catalog/actions', () => ({ refreshCatalog: vi.fn(async () => {}) }))
+
 const router = { refresh: vi.fn() }
 
 beforeEach(() => {
+  vi.mocked(refreshCatalog).mockClear()
   router.refresh = vi.fn()
   vi.mocked(useRouter).mockReturnValue(router as unknown as ReturnType<typeof useRouter>)
 })
@@ -113,6 +118,23 @@ describe('UserActions', () => {
       await screen.findByText('Activaste la cuenta de antes@clinica.test.'),
     ).toBeInTheDocument()
     expect(sent).toEqual([{ active: true }])
+    // Not a doctor: the public catalog stays as it is
+    expect(refreshCatalog).not.toHaveBeenCalled()
+  })
+
+  it("refreshes the public doctors when a doctor's account changes", async () => {
+    const user = userEvent.setup()
+    const sent = changes()
+    renderActions(doctor)
+
+    await user.click(screen.getByRole('button', { name: /^Desactivar/ }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Sí, desactivar' }),
+    )
+
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce())
+    expect(sent).toEqual([{ active: false }])
+    expect(refreshCatalog).toHaveBeenCalledWith('doctors')
   })
 
   it('changes one account at a time: the other rows wait', async () => {

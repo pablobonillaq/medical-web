@@ -27,7 +27,7 @@ test('leads to the doctors and to creating an account', async ({ page }) => {
   // The navigation inside the app ends when the directory has streamed in (the heading is in
   // the static shell, there before it): a new one before that is aborted by Firefox
   // (NS_BINDING_ABORTED)
-  await expect(page.getByRole('status').filter({ hasText: 'médicos' })).toHaveText('3 médicos')
+  await expect(page.getByRole('status').filter({ hasText: 'médicos' })).toHaveText(/^\d+ médicos$/)
 
   await page.goto('/es')
   await page

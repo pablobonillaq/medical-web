@@ -1,5 +1,5 @@
-import type { AdminService, AdminUser } from '@/admin/types'
-import { testServices } from './catalog'
+import type { AdminDoctor, AdminService, AdminUser } from '@/admin/types'
+import { testDoctors, testServices } from './catalog'
 import { testUsers } from './session'
 
 const account = (user: (typeof testUsers)[keyof typeof testUsers], createdAt: string) => ({
@@ -43,5 +43,35 @@ export const testAdminServices: AdminService[] = [
     active: false,
     createdAt: '2026-11-01T16:00:00.000Z',
     updatedAt: '2026-11-20T16:00:00.000Z',
+  },
+]
+
+const since = '2026-11-01T16:00:00.000Z'
+const serviceOf = (id: string) => testAdminServices.find((service) => service.id === id)!
+
+// The clinic's doctors as the administrator sees them, sorted by last name: the two of the
+// public catalog, with their accounts, and one whose account is turned off
+export const testAdminDoctors: AdminDoctor[] = [
+  ...testDoctors.map(({ services, ...doctor }, index) => ({
+    ...doctor,
+    userId: index === 0 ? testUsers.doctor.id : '6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e',
+    email: index === 0 ? testUsers.doctor.email : 'dr.ruiz@clinica.test',
+    active: true,
+    createdAt: since,
+    updatedAt: since,
+    services: services.map(({ id }) => serviceOf(id)),
+  })),
+  {
+    id: '0190a7b2-2222-7000-8000-000000000009',
+    userId: '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f',
+    firstName: 'Sara',
+    lastName: 'Vela',
+    specialty: 'Pediatría',
+    licenseNumber: '2468135',
+    email: 'dra.vela@clinica.test',
+    active: false,
+    createdAt: since,
+    updatedAt: '2026-11-25T16:00:00.000Z',
+    services: [],
   },
 ]

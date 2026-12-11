@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testAdminServices, testAdminUsers } from './admin'
+import { testAdminDoctors, testAdminServices, testAdminUsers } from './admin'
 import { testConversation, testConversationPage, testMessages } from './chat'
 import {
   testAttachmentPage,
@@ -183,6 +183,39 @@ export const handlers = [
     const changes = (await request.json()) as object
     const service = testAdminServices.find(({ id }) => id === params.id) ?? testAdminServices[0]
     return HttpResponse.json({ service: { ...service, ...changes } })
+  }),
+  // The doctors the administrator adds and changes in the browser
+  http.post('*/api/doctors', async ({ request }) => {
+    // The answer has the profile and the email, never the password
+    const { firstName, lastName, specialty, licenseNumber, email } =
+      (await request.json()) as Record<string, string>
+    return HttpResponse.json(
+      {
+        doctor: {
+          ...testAdminDoctors[0],
+          id: '0190a7b2-2222-7000-8000-000000000010',
+          userId: '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a',
+          firstName,
+          lastName,
+          specialty,
+          licenseNumber,
+          email,
+          services: [],
+        },
+      },
+      { status: 201 },
+    )
+  }),
+  http.patch('*/api/doctors/:id', async ({ request, params }) => {
+    const changes = (await request.json()) as object
+    const doctor = testAdminDoctors.find(({ id }) => id === params.id) ?? testAdminDoctors[0]
+    return HttpResponse.json({ doctor: { ...doctor, ...changes } })
+  }),
+  http.put('*/api/doctors/:id/services', async ({ request, params }) => {
+    const { serviceIds } = (await request.json()) as { serviceIds: string[] }
+    const doctor = testAdminDoctors.find(({ id }) => id === params.id) ?? testAdminDoctors[0]
+    const services = testAdminServices.filter(({ id }) => serviceIds.includes(id))
+    return HttpResponse.json({ doctor: { ...doctor, services } })
   }),
   // Booking: the free times and one appointment, read on the server; the booking itself is sent
   // by the browser

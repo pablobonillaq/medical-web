@@ -163,12 +163,14 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO; and the accounts and the services for the administration)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO; and the accounts, the services and the doctors for the administration)
 src/
 ├── admin/
+│   ├── doctor-rules.ts    # the API's rules for a doctor's profile, and for a new doctor's account, checked before sending
+│   ├── doctors.ts         # getAllDoctors(): every doctor, with their account and services, also those turned off, on the server
 │   ├── service-rules.ts   # the API's rules for a service, checked before sending
 │   ├── services.ts        # getAllServices(): every service, also those no longer offered, on the server
-│   ├── types.ts           # AdminUser, AdminService and the roles the administration gives from the users page
+│   ├── types.ts           # AdminUser, AdminService, AdminDoctor and the roles the administration gives from the users page
 │   ├── user-rules.ts      # the API's rules for a staff account, checked before sending
 │   └── users.ts           # getUsers(): the clinic's accounts, all of them or those of one role, on the server
 ├── api/
@@ -208,7 +210,7 @@ src/
 │   ├── globals.test.ts    # checks the WCAG contrast of every color pair, in both themes
 │   └── [lang]/            # every page, under /es or /en
 │       ├── [...rest]/     # any address that matches no page: a 404
-│       ├── admin/         # the administration: the clinic's accounts (users/) and its services (services/), administrators only
+│       ├── admin/         # the administration: the clinic's accounts (users/) and its services (services/) and its doctors (doctors/), administrators only
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
 │       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/), time off (time-off/) and their patients' records (patients/[id]/), doctors only
@@ -225,6 +227,7 @@ src/
 │       └── page.tsx       # home page
 ├── components/
 │   ├── access-log.tsx     # who of the staff opened the patient's record, page by page
+│   ├── admin-doctor-list.tsx # every doctor for the administration, with their account, services and buttons, and the form to add more, behind requireSession
 │   ├── admin-service-list.tsx # every service for the administration, with its buttons and the form to add more, behind requireSession
 │   ├── agenda-actions.tsx # confirm an appointment, or record the attendance, from the agenda
 │   ├── agenda-day.tsx     # the appointments of a day, in the URL: every doctor's or one's for the front desk, a doctor's own
@@ -268,8 +271,11 @@ src/
 │   ├── reschedule-form.tsx # the other free times and the change itself
 │   ├── reschedule-steps.tsx # a new date and time for an appointment, same doctor and service
 │   ├── schedule-editor.tsx # the week a day at a time: hours to change, add or remove, saved at once
+│   ├── doctor-actions.tsx # a doctor's profile and services, each in a dialog
 │   ├── doctor-directory.tsx # the doctors as cards, with a filter by service in the URL
+│   ├── doctor-form.tsx    # a doctor's profile, new with their account or to change it
 │   ├── doctor-schedule.tsx # the signed-in doctor's week, behind requireSession
+│   ├── doctor-services-form.tsx # the services a doctor offers, as checkboxes, saved at once
 │   ├── doctor-time-off.tsx # the signed-in doctor's time off and the form to add more, behind requireSession
 │   ├── front-desk-chat.tsx # a patient's conversation for the front desk: its status and the messages to answer, behind requireSession
 │   ├── api-status.tsx     # whether the service is available, in the footer
@@ -288,7 +294,7 @@ src/
 │   ├── time-off-form.tsx  # adds whole days off, with an optional reason
 │   ├── time-off-list.tsx  # the upcoming time off, each removed after a confirmation dialog
 │   ├── time-options.tsx   # the free times as radio buttons, to book and to reschedule
-│   ├── user-actions.tsx   # changes the role of a staff account, and turns it off (after a dialog) or on
+│   ├── user-actions.tsx   # changes the role of a staff account, and turns it off (after a dialog) or on; a doctor's account also refreshes the public directory
 │   ├── user-directory.tsx # the accounts for the administration: by role in the URL, page by page, with their buttons and the form, behind requireSession
 │   └── ui/                # component library
 │       ├── alert.tsx      # info, success, warning and error messages, announced when needed
@@ -336,6 +342,7 @@ src/
 │   └── types.ts           # Patient, PatientPage and the access log
 ├── store/
 │   ├── api-health-saga.ts # checks the API every minute, backs off on failures, pauses in hidden tabs
+│   ├── admin-doctors-slice.ts # adding doctors and changing their profile and services, with the createDoctor, updateDoctor and setDoctorServices thunks
 │   ├── admin-services-slice.ts # adding and changing services, with the createService and updateService thunks
 │   ├── agenda-slice.ts    # changes from the agenda, with the setAppointmentStatus thunk
 │   ├── attachments-slice.ts # uploading, reviewing and voiding files, with the uploadAttachment, reviewAttachment and voidAttachment thunks

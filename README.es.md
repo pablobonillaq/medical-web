@@ -163,12 +163,14 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas y los servicios para la administración)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas, los servicios y los médicos para la administración)
 src/
 ├── admin/
+│   ├── doctor-rules.ts    # las reglas de la API para el perfil de un médico, y para la cuenta de uno nuevo, revisadas antes de enviar
+│   ├── doctors.ts         # getAllDoctors(): todos los médicos, con su cuenta y sus servicios, también los desactivados, en el servidor
 │   ├── service-rules.ts   # las reglas de la API para un servicio, revisadas antes de enviar
 │   ├── services.ts        # getAllServices(): todos los servicios, también los que ya no se ofrecen, en el servidor
-│   ├── types.ts           # AdminUser, AdminService y los roles que la administración da desde la página de usuarios
+│   ├── types.ts           # AdminUser, AdminService, AdminDoctor y los roles que la administración da desde la página de usuarios
 │   ├── user-rules.ts      # las reglas de la API para una cuenta del personal, revisadas antes de enviar
 │   └── users.ts           # getUsers(): las cuentas de la clínica, todas o las de un rol, en el servidor
 ├── api/
@@ -207,7 +209,7 @@ src/
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
 │   └── [lang]/            # todas las páginas, bajo /es o /en
-│       ├── admin/         # la administración: las cuentas de la clínica (users/) y sus servicios (services/), solo administración
+│       ├── admin/         # la administración: las cuentas de la clínica (users/), sus servicios (services/) y sus médicos (doctors/), solo administración
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
@@ -225,6 +227,7 @@ src/
 │       └── page.tsx       # página de inicio
 ├── components/
 │   ├── access-log.tsx     # quién del personal abrió el expediente del paciente, por páginas
+│   ├── admin-doctor-list.tsx # todos los médicos para la administración, con su cuenta, sus servicios y sus botones, y el formulario para agregar, detrás de requireSession
 │   ├── admin-service-list.tsx # todos los servicios para la administración, con sus botones y el formulario para agregar, detrás de requireSession
 │   ├── agenda-actions.tsx # confirmar una cita, o registrar la asistencia, desde la agenda
 │   ├── agenda-day.tsx     # las citas de un día, en la URL: de todos los médicos o de uno para recepción, las suyas para un médico
@@ -268,8 +271,11 @@ src/
 │   ├── reschedule-form.tsx # los otros horarios libres y el cambio en sí
 │   ├── reschedule-steps.tsx # nueva fecha y hora para una cita, con el mismo médico y servicio
 │   ├── schedule-editor.tsx # la semana día por día: horarios para cambiar, agregar o quitar, guardados de una vez
+│   ├── doctor-actions.tsx # el perfil y los servicios de un médico, cada uno en un diálogo
 │   ├── doctor-directory.tsx # los médicos en tarjetas, con un filtro por servicio en la URL
+│   ├── doctor-form.tsx    # el perfil de un médico, nuevo con su cuenta o para cambiarlo
 │   ├── doctor-schedule.tsx # la semana del médico con sesión, detrás de requireSession
+│   ├── doctor-services-form.tsx # los servicios que ofrece un médico, como casillas, guardados de una vez
 │   ├── doctor-time-off.tsx # los días libres del médico con sesión y el formulario para agregar más, detrás de requireSession
 │   ├── front-desk-chat.tsx # la conversación de un paciente para recepción: su estado y los mensajes para responder, detrás de requireSession
 │   ├── api-status.tsx     # si el servicio está disponible, en el pie
@@ -288,7 +294,7 @@ src/
 │   ├── time-off-form.tsx  # agrega días libres completos, con un motivo opcional
 │   ├── time-off-list.tsx  # los próximos días libres, cada uno se quita tras un diálogo de confirmación
 │   ├── time-options.tsx   # los horarios libres como botones de radio, para agendar y para mover
-│   ├── user-actions.tsx   # cambia el rol de una cuenta del personal, y la desactiva (tras un diálogo) o la activa
+│   ├── user-actions.tsx   # cambia el rol de una cuenta del personal, y la desactiva (tras un diálogo) o la activa; la cuenta de un médico también renueva el directorio público
 │   ├── user-directory.tsx # las cuentas para la administración: por rol en la URL, por páginas, con sus botones y el formulario, detrás de requireSession
 │   └── ui/                # librería de componentes
 │       ├── alert.tsx      # mensajes de información, éxito, aviso y error, anunciados cuando hace falta
@@ -336,6 +342,7 @@ src/
 │   └── types.ts           # Patient, PatientPage y el registro de accesos
 ├── store/
 │   ├── api-health-saga.ts # revisa la API cada minuto, espera más tras fallas, se pausa en pestañas ocultas
+│   ├── admin-doctors-slice.ts # agregar médicos y cambiar su perfil y sus servicios, con los thunks createDoctor, updateDoctor y setDoctorServices
 │   ├── admin-services-slice.ts # agregar y cambiar servicios, con los thunks createService y updateService
 │   ├── agenda-slice.ts    # los cambios desde la agenda, con el thunk setAppointmentStatus
 │   ├── attachments-slice.ts # subir, revisar y anular archivos, con los thunks uploadAttachment, reviewAttachment y voidAttachment

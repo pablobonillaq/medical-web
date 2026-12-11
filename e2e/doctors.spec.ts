@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-// The fake API has three doctors; only Ana Garay offers "Electrocardiograma" (scripts/fake-api.mjs)
+// The fake API starts with three doctors; only Ana Garay offers "Electrocardiograma"
+// (scripts/fake-api.mjs). The administrator's tests may add more while these run
 test('lists the doctors without signing in', async ({ page }) => {
   await page.goto('/es')
 
@@ -11,7 +12,10 @@ test('lists the doctors without signing in', async ({ page }) => {
 
   await expect(page).toHaveURL('/es/doctors')
   await expect(page.getByRole('heading', { level: 1, name: 'Médicos' })).toBeVisible()
-  await expect(page.getByRole('status').filter({ hasText: 'médicos' })).toHaveText('3 médicos')
+  await expect(page.getByRole('status').filter({ hasText: 'médicos' })).toHaveText(/^\d+ médicos$/)
+  for (const name of ['Ana Garay', 'Sofía Morales', 'Luis Ruiz']) {
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  }
   const card = page.getByRole('listitem').filter({ hasText: 'Luis Ruiz' })
   await expect(card).toContainText('Cédula profesional: 7654321')
   await expect(card.getByRole('list', { name: 'Servicios' })).toContainText('Ultrasonido')
