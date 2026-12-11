@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 12 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción, administración). Sigue la fase 13 (despliegue).
+> **Estado:** en desarrollo. Fases 1 a 13 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción, administración, preparación del despliegue). Lista para desplegarse en la plataforma que se elija (ver [Despliegue](#despliegue)).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -88,6 +88,24 @@ Las variables se validan con Zod al iniciar la app (`src/config/env.ts`): un val
 | `npm run fake-api`        | Inicia un sustituto de la API en el puerto 3000 (salud, registro, inicio y cierre de sesión) |
 | `npm run storybook`       | Abre Storybook en el puerto 6006                                                             |
 | `npm run build-storybook` | Genera el sitio estático de Storybook (`storybook-static/`)                                  |
+
+## Despliegue
+
+La app y la API son dos servicios, pero los visitantes solo abren la app: sirve las páginas y reenvía `/api/*` a la API, incluido el Socket.IO del chat. La API puede quedarse en una red privada y no necesita CORS. Sirve cualquier plataforma que corra Node.js 24 (un PaaS, contenedores o un servidor propio); la parte de la API está en [su README](https://github.com/pablobonillaq/medical-api/blob/master/README.es.md#producción).
+
+```bash
+npm ci
+npm run build   # con API_URL y SITE_URL ya definidas: ver abajo
+npm start       # puerto 3001; donde la plataforma elige el puerto: npx next start --port $PORT
+```
+
+- **Variables en el build:** los rewrites de `/api`, el sitemap, `robots.txt` y `metadataBase` se generan en `npm run build`, así que `API_URL` y `SITE_URL` deben estar definidas antes del build, no solo al iniciar. Cambiar cualquiera de las dos implica volver a generar el build.
+- **`API_URL`:** la dirección privada de la API cuando la plataforma tiene una (más rápida, y la API no queda expuesta); si no, su dirección pública https.
+- **`SITE_URL`:** la dirección pública https que usan los visitantes, por ejemplo `https://clinica.example`.
+- **HTTPS:** la plataforma lo termina delante de la app. La API, con `NODE_ENV=production`, marca la cookie de sesión como `Secure`, así que la app debe servirse por https.
+- **La IP del visitante en la API:** la app reenvía el encabezado `X-Forwarded-For` que escribe el proxy de la plataforma, sin agregarle nada. Con un proxy delante de la app, define `TRUST_PROXY=1` en la API, para que los límites de peticiones y el registro de accesos vean la IP de cada visitante; con `0`, todos compartirían la de la app.
+- **Chat en vivo:** Socket.IO pasa por el mismo rewrite. Si la plataforma no deja pasar WebSockets, usa long polling y sigue funcionando.
+- **Revisiones después de desplegar:** `/api/health` (la API y su base de datos a través de la app), `/robots.txt`, `/sitemap.xml`, iniciar sesión y un mensaje en el chat.
 
 ## Pruebas
 
@@ -410,4 +428,4 @@ Están escritas en inglés, como el código.
 10. ~~Expediente clínico: antecedentes, notas clínicas, archivos~~ ✅
 11. ~~Chat en tiempo real: el de los pacientes, la bandeja de recepción y Socket.IO~~ ✅
 12. ~~Administración: usuarios, servicios, médicos y registro de auditoría~~ ✅
-13. Despliegue
+13. ~~Despliegue: sitemap y `robots.txt`, el build de producción de la API y una guía para cualquier plataforma~~ ✅ (la plataforma se elige después)
