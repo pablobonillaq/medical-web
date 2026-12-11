@@ -235,3 +235,43 @@ test('an administrator adds a doctor, gives them a service and changes them, and
     })
   })
 })
+
+test('an administrator reads who opened the records, by day and by person', async ({ page }) => {
+  await page.goto('/es/login?next=%2Fes%2Faccount')
+  await signIn(page, ADMIN.email, ADMIN.password)
+  await expect(page).toHaveURL('/es/account')
+
+  await page.getByRole('banner').getByRole('link', { name: 'Registro de accesos' }).click()
+
+  await expect(page).toHaveURL('/es/admin/audit')
+  const log = page.getByRole('table', { name: 'Accesos a los expedientes' })
+  await expect(log).toBeVisible()
+  // Only the table scrolls sideways, never the page, even on a phone (WCAG 1.4.10)
+  const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await expectNoAccessibilityViolations(page)
+
+  // One day at the clinic: the fake API starts with the front desk's attempt that day. The
+  // other tests add accesses as they run, all of them today
+  await page.getByLabel('Desde').fill('2026-11-19')
+  await page.getByLabel(/^Hasta/).fill('2026-11-19')
+  await page.getByRole('button', { name: 'Filtrar' }).click()
+
+  await expect(page).toHaveURL(/\/es\/admin\/audit\?.*from=2026-11-19.*to=2026-11-19/)
+  const rows = log.getByRole('row').filter({ has: page.getByRole('rowheader') })
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Intentó abrir una nota clínica sin permiso')
+  await expect(rows).toContainText('Luz Méndez')
+
+  // Only that person, keeping the day
+  await rows.getByRole('link', { name: 'Solo sus registros de recepcion@clinica.test' }).click()
+
+  await expect(page).toHaveURL(/actorId=/)
+  await expect(page).toHaveURL(/from=2026-11-19/)
+  await expect(page.getByText('Solo los registros de recepcion@clinica.test.')).toBeVisible()
+  await expectNoAccessibilityViolations(page)
+
+  await page.getByRole('link', { name: 'Quitar filtros' }).click()
+  await expect(page).toHaveURL('/es/admin/audit')
+  await expect(page.getByText('Solo los registros de recepcion@clinica.test.')).toBeHidden()
+})

@@ -1,4 +1,4 @@
-import type { AdminDoctor, AdminService, AdminUser } from '@/admin/types'
+import type { AdminDoctor, AdminService, AdminUser, AuditLogEntry } from '@/admin/types'
 import { testDoctors, testServices } from './catalog'
 import { testUsers } from './session'
 
@@ -74,4 +74,39 @@ export const testAdminDoctors: AdminDoctor[] = [
     updatedAt: '2026-11-25T16:00:00.000Z',
     services: [],
   },
+]
+
+// The audit log as the administrator reads it, the newest first: Ana Garay's note and reading of
+// the history of the fictitious patient, the front desk's attempt to open a note, and Ana Garay
+// opening the record of a patient that can no longer be read
+export const testPatientId = '6e3a59db-6cd1-4d61-9a23-ebe2fb416374'
+const garayActor = { ...testUsers.doctor, name: 'Ana Garay' } as AuditLogEntry['actor']
+const entry = (
+  id: number,
+  fields: Pick<AuditLogEntry, 'action' | 'resource' | 'createdAt'> & Partial<AuditLogEntry>,
+): AuditLogEntry => ({
+  id: `0190a7b2-7777-7000-8000-00000000000${id}`,
+  resourceId: null,
+  patientId: testPatientId,
+  ip: '127.0.0.1',
+  actor: garayActor,
+  ...fields,
+})
+
+export const testAuditLog: AuditLogEntry[] = [
+  entry(4, {
+    action: 'read',
+    resource: 'attachment',
+    createdAt: '2026-11-21T17:00:00.000Z',
+    patientId: '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a',
+    ip: null,
+  }),
+  entry(3, { action: 'create', resource: 'clinical_note', createdAt: '2026-11-20T16:20:00.000Z' }),
+  entry(2, { action: 'read', resource: 'medical_history', createdAt: '2026-11-20T16:05:00.000Z' }),
+  entry(1, {
+    action: 'denied',
+    resource: 'clinical_note',
+    createdAt: '2026-11-19T21:30:00.000Z',
+    actor: { ...testUsers.employee, name: null } as AuditLogEntry['actor'],
+  }),
 ]

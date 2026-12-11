@@ -163,14 +163,16 @@ docs/
 e2e/                       # end-to-end and axe tests with Playwright
 mocks/                     # fake API for the tests (MSW)
 scripts/
-└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO; and the accounts, the services and the doctors for the administration)
+└── fake-api.mjs           # stand-in for the API in the e2e tests and Lighthouse CI (health, auth, services, doctors, patient profile, availability, booking, confirming, cancelling, rescheduling, the access log, and the front desk's patient search, files, registration booking for a patient and the day's agenda; a doctor's agenda, weekly schedule and time off; the medical history, the clinical notes and the files of the record; and the chat with the front desk, also live with Socket.IO; and the accounts, the services, the doctors and the audit log for the administration, which records every access to a record)
 src/
 ├── admin/
+│   ├── audit-filters.ts   # the audit log's filters from the URL, and the clinic's days as the API asks for them
+│   ├── audit.ts           # getAuditLog(): one page of who opened or changed each record, on the server
 │   ├── doctor-rules.ts    # the API's rules for a doctor's profile, and for a new doctor's account, checked before sending
 │   ├── doctors.ts         # getAllDoctors(): every doctor, with their account and services, also those turned off, on the server
 │   ├── service-rules.ts   # the API's rules for a service, checked before sending
 │   ├── services.ts        # getAllServices(): every service, also those no longer offered, on the server
-│   ├── types.ts           # AdminUser, AdminService, AdminDoctor and the roles the administration gives from the users page
+│   ├── types.ts           # AdminUser, AdminService, AdminDoctor, AuditLogEntry and the roles the administration gives from the users page
 │   ├── user-rules.ts      # the API's rules for a staff account, checked before sending
 │   └── users.ts           # getUsers(): the clinic's accounts, all of them or those of one role, on the server
 ├── api/
@@ -210,7 +212,7 @@ src/
 │   ├── globals.test.ts    # checks the WCAG contrast of every color pair, in both themes
 │   └── [lang]/            # every page, under /es or /en
 │       ├── [...rest]/     # any address that matches no page: a 404
-│       ├── admin/         # the administration: the clinic's accounts (users/) and its services (services/) and its doctors (doctors/), administrators only
+│       ├── admin/         # the administration: the clinic's accounts (users/) and its services (services/), its doctors (doctors/) and the access log (audit/), administrators only
 │       ├── appointments/  # my appointments, booking (new/), one appointment ([id]/) and a new time for it ([id]/reschedule/), patients only
 │       ├── account/       # my account (protected)
 │       ├── doctor/        # the doctor area: their agenda (agenda/), weekly schedule (schedule/), time off (time-off/) and their patients' records (patients/[id]/), doctors only
@@ -229,6 +231,7 @@ src/
 │   ├── access-log.tsx     # who of the staff opened the patient's record, page by page
 │   ├── admin-doctor-list.tsx # every doctor for the administration, with their account, services and buttons, and the form to add more, behind requireSession
 │   ├── admin-service-list.tsx # every service for the administration, with its buttons and the form to add more, behind requireSession
+│   ├── audit-log-list.tsx # who opened or changed each medical record, filtered in the URL and page by page, behind requireSession
 │   ├── agenda-actions.tsx # confirm an appointment, or record the attendance, from the agenda
 │   ├── agenda-day.tsx     # the appointments of a day, in the URL: every doctor's or one's for the front desk, a doctor's own
 │   ├── account-details.tsx # email and role of who is signed in, behind requireSession

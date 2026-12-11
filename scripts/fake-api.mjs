@@ -715,6 +715,59 @@ const routes = {
     return { status: 200, body: { users } }
   },
 
+  // Who opened or changed which record, the newest first, for the administrator only: by
+  // patient, person, action, resource and time, page by page, as in the real API
+  'GET /audit-logs': (request) => {
+    const { denied } = adminAccess(request)
+    if (denied) return denied
+    const query = new URL(request.url, 'http://localhost').searchParams
+    const page = Number(query.get('page') ?? 1)
+    const pageSize = Number(query.get('pageSize') ?? 20)
+    const [patientId, actorId, action, resource, from, to] = [
+      'patientId',
+      'actorId',
+      'action',
+      'resource',
+      'from',
+      'to',
+    ].map((name) => query.get(name) ?? undefined)
+    const problem =
+      !Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize)
+        ? 'Invalid page'
+        : pageSize < 1 || pageSize > 100
+          ? 'pageSize must be between 1 and 100'
+          : [patientId, actorId].some((id) => id !== undefined && !UUID.test(id))
+            ? 'Invalid id'
+            : action !== undefined && !AUDIT_ACTIONS.includes(action)
+              ? 'Invalid action'
+              : resource !== undefined && !AUDIT_RESOURCES.includes(resource)
+                ? 'Invalid resource'
+                : [from, to].some((time) => time !== undefined && !ISO_WITH_OFFSET.test(time))
+                  ? 'Use an ISO 8601 date with time zone'
+                  : from && to && Date.parse(from) >= Date.parse(to)
+                    ? 'from must be before to'
+                    : null
+    if (problem) return { status: 400, body: { error: problem } }
+    const found = auditLog.filter(
+      (entry) =>
+        (!patientId || entry.patientId === patientId) &&
+        (!actorId || entry.actor.id === actorId) &&
+        (!action || entry.action === action) &&
+        (!resource || entry.resource === resource) &&
+        (!from || Date.parse(entry.createdAt) >= Date.parse(from)) &&
+        (!to || Date.parse(entry.createdAt) < Date.parse(to)),
+    )
+    return {
+      status: 200,
+      body: {
+        entries: found.slice((page - 1) * pageSize, page * pageSize),
+        page,
+        pageSize,
+        total: found.length,
+      },
+    }
+  },
+
   // A front desk or administration account; doctors come with their profile, patients sign up
   'POST /users': async (request) => {
     const { denied } = adminAccess(request)
@@ -885,6 +938,62 @@ const doctorName = (userId) => {
   const doctor = doctors.find(({ id }) => id === doctorOfAccount.get(userId))
   return doctor ? `${doctor.firstName} ${doctor.lastName}` : null
 }
+
+// The audit log, the newest first, as the administrator reads it (GET /audit-logs): three
+// earlier accesses to the fictitious patient's record, then every access to a record that the
+// tests make, recorded as the real API does. Metadata only, never clinical content
+const auditEntry = (
+  user,
+  { action, resource, patientId, resourceId = null, details = null },
+  createdAt = new Date().toISOString(),
+) => ({
+  id: randomUUID(),
+  actorRole: user.role,
+  action,
+  resource,
+  resourceId,
+  patientId,
+  ip: '127.0.0.1',
+  userAgent: 'Mozilla/5.0',
+  details,
+  createdAt,
+  actor: { id: user.id, email: user.email, role: user.role, name: doctorName(user.id) },
+})
+const FIRST_NOTE = '0190a7b2-6666-7000-8000-000000000001'
+const auditLog = [
+  auditEntry(
+    doctorUser,
+    {
+      action: 'create',
+      resource: 'clinical_note',
+      patientId: profiles.get(patient.id).id,
+      resourceId: FIRST_NOTE,
+    },
+    '2026-11-20T16:20:00.000Z',
+  ),
+  auditEntry(
+    doctorUser,
+    { action: 'read', resource: 'medical_history', patientId: profiles.get(patient.id).id },
+    '2026-11-20T16:05:00.000Z',
+  ),
+  auditEntry(
+    employee,
+    {
+      action: 'denied',
+      resource: 'clinical_note',
+      patientId: profiles.get(patient.id).id,
+      resourceId: FIRST_NOTE,
+      details: { reason: 'not_treating_doctor' },
+    },
+    '2026-11-19T21:30:00.000Z',
+  ),
+]
+const audit = (user, entry) => auditLog.unshift(auditEntry(user, entry))
+const AUDIT_ACTIONS = ['read', 'create', 'update', 'denied']
+const AUDIT_RESOURCES = ['medical_history', 'clinical_note', 'attachment']
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+
 const historyOf = (patientId, fields, user, updatedAt) => ({
   id: `history-of-${patientId}`,
   patientId,
@@ -1359,10 +1468,17 @@ const routesWithId = [
             (withVoided || attachment.voidedAt === null),
         )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const shown = found.slice((page - 1) * pageSize, page * pageSize)
+      audit(user, {
+        action: 'read',
+        resource: 'attachment',
+        patientId,
+        details: { attachmentIds: shown.map(({ id }) => id) },
+      })
       return {
         status: 200,
         body: {
-          attachments: found.slice((page - 1) * pageSize, page * pageSize).map(attachmentResponse),
+          attachments: shown.map(attachmentResponse),
           page,
           pageSize,
           total: found.length,
@@ -1413,6 +1529,12 @@ const routesWithId = [
       }
       attachments.set(attachment.id, attachment)
       attachmentFiles.set(attachment.id, data)
+      audit(user, {
+        action: 'create',
+        resource: 'attachment',
+        patientId,
+        resourceId: attachment.id,
+      })
       return { status: 201, body: { attachment: attachmentResponse(attachment) } }
     },
   },
@@ -1423,18 +1545,25 @@ const routesWithId = [
     // cached; the front desk can't open clinical files, and only the doctor a voided one
     handler: (request, ids) => {
       const [patientId, , id] = ids.split('/')
-      const { denied, kind } = fileAccess(request, patientId)
+      const { denied, user, kind } = fileAccess(request, patientId)
       if (denied) return denied
       const attachment = attachments.get(id)
       if (attachment?.patientId !== patientId) {
         return { status: 404, body: { error: 'Attachment not found' } }
       }
+      const entry = { resource: 'attachment', patientId, resourceId: id }
       if (kind === 'employee') {
+        audit(user, {
+          ...entry,
+          action: 'denied',
+          details: { reason: 'front_desk_cannot_download' },
+        })
         return { status: 403, body: { error: 'Front desk staff cannot open clinical files' } }
       }
       if (attachment.voidedAt && kind !== 'doctor') {
         return { status: 404, body: { error: 'Attachment not found' } }
       }
+      audit(user, { ...entry, action: 'read', details: { download: true } })
       return {
         status: 200,
         file: attachmentFiles.get(attachment.id),
@@ -1456,7 +1585,7 @@ const routesWithId = [
     handler: async (request, ids) => {
       const [patientId, , id] = ids.split('/')
       const action = new URL(request.url, 'http://localhost').pathname.split('/').pop()
-      const { denied, kind } = fileAccess(request, patientId)
+      const { denied, user, kind } = fileAccess(request, patientId)
       if (denied) return denied
       if (kind !== 'doctor') return onlyTheDoctor
       const attachment = attachments.get(id)
@@ -1483,6 +1612,13 @@ const routesWithId = [
         attachment.voidedAt = new Date().toISOString()
         attachment.voidReason = trimmed
       }
+      audit(user, {
+        action: 'update',
+        resource: 'attachment',
+        patientId,
+        resourceId: id,
+        details: action === 'review' ? { reviewed: true } : { voided: true },
+      })
       return { status: 200, body: { attachment: attachmentResponse(attachment) } }
     },
   },
@@ -1491,9 +1627,15 @@ const routesWithId = [
     path: /^\/patients\/([^/]+)\/notes$/,
     // Only the treating doctor reads them: the patient gets a 403, anyone else a 404
     handler: (request, patientId) => {
-      const { denied, kind } = recordAccess(request, patientId)
+      const { denied, user, kind } = recordAccess(request, patientId)
       if (denied) return denied
       if (kind !== 'doctor') {
+        audit(user, {
+          action: 'denied',
+          resource: 'clinical_note',
+          patientId,
+          details: { reason: 'not_treating_doctor' },
+        })
         return { status: 403, body: { error: 'Only the treating doctor can read clinical notes' } }
       }
       const query = new URL(request.url, 'http://localhost').searchParams
@@ -1502,10 +1644,17 @@ const routesWithId = [
       const originals = [...clinicalNotes.values()]
         .filter((note) => note.patientId === patientId && note.amendsNoteId === null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const shown = originals.slice((page - 1) * pageSize, page * pageSize)
+      audit(user, {
+        action: 'read',
+        resource: 'clinical_note',
+        patientId,
+        details: { noteIds: shown.map(({ id }) => id) },
+      })
       return {
         status: 200,
         body: {
-          notes: originals.slice((page - 1) * pageSize, page * pageSize).map(noteResponse),
+          notes: shown.map(noteResponse),
           page,
           pageSize,
           total: originals.length,
@@ -1557,6 +1706,13 @@ const routesWithId = [
         createdAt: new Date().toISOString(),
       }
       clinicalNotes.set(note.id, note)
+      audit(user, {
+        action: 'create',
+        resource: 'clinical_note',
+        patientId,
+        resourceId: note.id,
+        details: { appointmentId },
+      })
       return { status: 201, body: { note: noteResponse(note) } }
     },
   },
@@ -1602,6 +1758,13 @@ const routesWithId = [
         createdAt: new Date().toISOString(),
       }
       clinicalNotes.set(amendment.id, amendment)
+      audit(user, {
+        action: 'create',
+        resource: 'clinical_note',
+        patientId,
+        resourceId: amendment.id,
+        details: { amendsNoteId: original.id },
+      })
       return { status: 201, body: { note: noteResponse(amendment) } }
     },
   },
@@ -1609,8 +1772,9 @@ const routesWithId = [
     method: 'GET',
     path: /^\/patients\/([^/]+)\/medical-history$/,
     handler: (request, patientId) => {
-      const { denied } = recordAccess(request, patientId)
+      const { denied, user } = recordAccess(request, patientId)
       if (denied) return denied
+      audit(user, { action: 'read', resource: 'medical_history', patientId })
       return { status: 200, body: { medicalHistory: medicalHistories.get(patientId) ?? null } }
     },
   },
@@ -1643,6 +1807,12 @@ const routesWithId = [
       }
       const saved = historyOf(patientId, fields, user, new Date().toISOString())
       medicalHistories.set(patientId, saved)
+      audit(user, {
+        action: 'update',
+        resource: 'medical_history',
+        patientId,
+        details: { fields: Object.keys(fields) },
+      })
       return { status: 200, body: { medicalHistory: saved } }
     },
   },

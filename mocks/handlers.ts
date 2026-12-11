@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { testDoctors, testSchedule, testServices, testTimeOff } from './catalog'
 import { testAccessLog, testPatientPage, testProfile, testWalkIn } from './patients'
 import { testAppointment, testAvailability } from './appointments'
-import { testAdminDoctors, testAdminServices, testAdminUsers } from './admin'
+import { testAdminDoctors, testAdminServices, testAdminUsers, testAuditLog } from './admin'
 import { testConversation, testConversationPage, testMessages } from './chat'
 import {
   testAttachmentPage,
@@ -184,6 +184,10 @@ export const handlers = [
     const service = testAdminServices.find(({ id }) => id === params.id) ?? testAdminServices[0]
     return HttpResponse.json({ service: { ...service, ...changes } })
   }),
+  // The audit log, read on the server
+  http.get('*/audit-logs', () =>
+    HttpResponse.json({ entries: testAuditLog, page: 1, pageSize: 20, total: testAuditLog.length }),
+  ),
   // The doctors the administrator adds and changes in the browser
   http.post('*/api/doctors', async ({ request }) => {
     // The answer has the profile and the email, never the password

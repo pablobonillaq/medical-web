@@ -131,7 +131,7 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
           </Link>
         </>
       )}
-      {/* The administration: the clinic's accounts, its services and its doctors */}
+      {/* The administration: the clinic's accounts, services and doctors, and the access log */}
       {user.role === 'admin' && (
         <>
           <Link
@@ -151,6 +151,12 @@ export function AccountMenu({ user, locale, labels }: AccountMenuProps) {
             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
           >
             {labels.manageDoctors}
+          </Link>
+          <Link
+            href={`/${locale}/admin/audit`}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            {labels.auditLog}
           </Link>
         </>
       )}

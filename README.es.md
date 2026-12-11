@@ -163,14 +163,16 @@ docs/
 e2e/                       # pruebas end-to-end y de axe con Playwright
 mocks/                     # API simulada para las pruebas (MSW)
 scripts/
-└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas, los servicios y los médicos para la administración)
+└── fake-api.mjs           # sustituto de la API en las pruebas e2e y Lighthouse CI (salud, autenticación, servicios, médicos, perfil del paciente, horarios, citas, confirmar, cancelar, cambiar de horario, registro de accesos, y búsqueda, fichas y registro de pacientes de recepción, agendar por un paciente y la agenda del día; la agenda, el horario semanal y los días libres de un médico; los antecedentes médicos, las notas clínicas y los archivos del expediente; y el chat con recepción, también en vivo con Socket.IO; y las cuentas, los servicios, los médicos y el registro de accesos para la administración, que anota cada acceso a un expediente)
 src/
 ├── admin/
+│   ├── audit-filters.ts   # los filtros del registro de accesos desde la URL, y los días de la clínica como los pide la API
+│   ├── audit.ts           # getAuditLog(): una página de quién abrió o cambió cada expediente, en el servidor
 │   ├── doctor-rules.ts    # las reglas de la API para el perfil de un médico, y para la cuenta de uno nuevo, revisadas antes de enviar
 │   ├── doctors.ts         # getAllDoctors(): todos los médicos, con su cuenta y sus servicios, también los desactivados, en el servidor
 │   ├── service-rules.ts   # las reglas de la API para un servicio, revisadas antes de enviar
 │   ├── services.ts        # getAllServices(): todos los servicios, también los que ya no se ofrecen, en el servidor
-│   ├── types.ts           # AdminUser, AdminService, AdminDoctor y los roles que la administración da desde la página de usuarios
+│   ├── types.ts           # AdminUser, AdminService, AdminDoctor, AuditLogEntry y los roles que la administración da desde la página de usuarios
 │   ├── user-rules.ts      # las reglas de la API para una cuenta del personal, revisadas antes de enviar
 │   └── users.ts           # getUsers(): las cuentas de la clínica, todas o las de un rol, en el servidor
 ├── api/
@@ -209,7 +211,7 @@ src/
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
 │   └── [lang]/            # todas las páginas, bajo /es o /en
-│       ├── admin/         # la administración: las cuentas de la clínica (users/), sus servicios (services/) y sus médicos (doctors/), solo administración
+│       ├── admin/         # la administración: las cuentas de la clínica (users/), sus servicios (services/), sus médicos (doctors/) y el registro de accesos (audit/), solo administración
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
 │       ├── [...rest]/     # cualquier dirección que no sea una página: un 404
 │       ├── account/       # mi cuenta (protegida)
@@ -229,6 +231,7 @@ src/
 │   ├── access-log.tsx     # quién del personal abrió el expediente del paciente, por páginas
 │   ├── admin-doctor-list.tsx # todos los médicos para la administración, con su cuenta, sus servicios y sus botones, y el formulario para agregar, detrás de requireSession
 │   ├── admin-service-list.tsx # todos los servicios para la administración, con sus botones y el formulario para agregar, detrás de requireSession
+│   ├── audit-log-list.tsx # quién abrió o cambió cada expediente médico, con filtros en la URL y por páginas, detrás de requireSession
 │   ├── agenda-actions.tsx # confirmar una cita, o registrar la asistencia, desde la agenda
 │   ├── agenda-day.tsx     # las citas de un día, en la URL: de todos los médicos o de uno para recepción, las suyas para un médico
 │   ├── account-details.tsx # correo y rol de quien inició sesión, detrás de requireSession
