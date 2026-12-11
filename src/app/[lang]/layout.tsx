@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Suspense } from 'react'
 import { InlineScript } from '@/components/inline-script'
+import { env } from '@/config/env'
 import { AccountArea, AccountAreaFallback } from '@/components/account-area'
 import { SessionExpiryDialog } from '@/components/session-expiry-dialog'
 import { SiteFooter } from '@/components/site-footer'
@@ -33,6 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const { metadata } = await getDictionary()
 
   return {
+    // Turns the relative URLs of the metadata into absolute ones, as social networks need them
+    metadataBase: new URL(env.SITE_URL),
     title: { default: metadata.siteName, template: `%s | ${metadata.siteName}` },
     description: metadata.description,
   }

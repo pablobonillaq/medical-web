@@ -99,6 +99,7 @@ describe('RootLayout', () => {
   it('names every page after the clinic, in the language of the URL', async () => {
     vi.mocked(lang).mockResolvedValue('es')
     expect(await generateMetadata()).toMatchObject({
+      metadataBase: new URL('http://localhost:3001'),
       title: { default: 'Clínica', template: '%s | Clínica' },
     })
 

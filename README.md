@@ -8,7 +8,7 @@
 
 Web client for [Medical API](https://github.com/pablobonillaq/medical-api): appointment booking, medical records, files and chat with the clinic's front desk, for patients, doctors, front desk staff and admins. Accessible, in Spanish and English, with light and dark themes.
 
-> **Status:** in development. Phases 1 to 11 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records, chat with the front desk). Phase 12 (administration) in progress.
+> **Status:** in development. Phases 1 to 12 completed (base setup, design system, languages and app shell, data layer, authentication, public pages, patient area, front desk, doctor area, medical records, chat with the front desk, administration). Phase 13 (deployment) is next.
 > Portfolio project. All test data is **fictitious**.
 
 ## Features
@@ -61,9 +61,10 @@ The browser never calls the API directly: requests to `/api/...` are forwarded b
 
 ## Environment variables
 
-| Variable  | Description                                                            | Example                 |
-| --------- | ---------------------------------------------------------------------- | ----------------------- |
-| `API_URL` | Where the Express API runs. Only the Next.js server uses it (`/api/*`) | `http://localhost:3000` |
+| Variable   | Description                                                                                             | Example                 |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `API_URL`  | Where the Express API runs. Only the Next.js server uses it (`/api/*`)                                  | `http://localhost:3000` |
+| `SITE_URL` | Where visitors open the app: the address of the sitemap, `robots.txt` and the metadata's absolute links | `http://localhost:3001` |
 
 Variables are validated with Zod when the app starts (`src/config/env.ts`): a wrong value stops it with a clear message.
 
@@ -210,6 +211,8 @@ src/
 ├── app/                   # routes (App Router)
 │   ├── globals.css        # Tailwind and design tokens (light-dark() colors)
 │   ├── globals.test.ts    # checks the WCAG contrast of every color pair, in both themes
+│   ├── robots.ts          # /robots.txt: search engines stay out of the API and the private areas
+│   ├── sitemap.ts         # /sitemap.xml: the public pages in both languages, with hreflang
 │   └── [lang]/            # every page, under /es or /en
 │       ├── [...rest]/     # any address that matches no page: a 404
 │       ├── admin/         # the administration: the clinic's accounts (users/) and its services (services/), its doctors (doctors/) and the access log (audit/), administrators only
@@ -404,5 +407,5 @@ vitest.config.mts          # unit tests and the 100% coverage threshold
 9. ~~Doctor area: agenda, schedule and time off, attendance~~ ✅
 10. ~~Medical records: history, clinical notes, files~~ ✅
 11. ~~Real-time chat: the patients' chat, the front desk inbox and Socket.IO~~ ✅
-12. Admin: users, services, doctors and audit log
+12. ~~Admin: users, services, doctors and audit log~~ ✅
 13. Deployment

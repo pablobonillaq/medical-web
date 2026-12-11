@@ -8,7 +8,7 @@
 
 Cliente web de [Medical API](https://github.com/pablobonillaq/medical-api): agenda de citas, expediente clínico, archivos y chat con la recepción de la clínica, para pacientes, médicos, recepción y administradores. Accesible, en español e inglés, con tema claro y oscuro.
 
-> **Estado:** en desarrollo. Fases 1 a 11 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción). Fase 12 (administración) en curso.
+> **Estado:** en desarrollo. Fases 1 a 12 completadas (configuración base, sistema de diseño, idiomas y estructura, capa de datos, autenticación, páginas públicas, área del paciente, recepción, área del médico, expediente clínico, chat con recepción, administración). Sigue la fase 13 (despliegue).
 > Proyecto de portfolio. Todos los datos de prueba son **ficticios**.
 
 ## Funcionalidades
@@ -61,9 +61,10 @@ El navegador nunca llama a la API directamente: el servidor de Next.js reenvía 
 
 ## Variables de entorno
 
-| Variable  | Descripción                                                                  | Ejemplo                 |
-| --------- | ---------------------------------------------------------------------------- | ----------------------- |
-| `API_URL` | Dónde corre la API de Express. Solo la usa el servidor de Next.js (`/api/*`) | `http://localhost:3000` |
+| Variable   | Descripción                                                                                                              | Ejemplo                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `API_URL`  | Dónde corre la API de Express. Solo la usa el servidor de Next.js (`/api/*`)                                             | `http://localhost:3000` |
+| `SITE_URL` | Dónde abren la app los visitantes: la dirección del sitemap, de `robots.txt` y de los enlaces absolutos de los metadatos | `http://localhost:3001` |
 
 Las variables se validan con Zod al iniciar la app (`src/config/env.ts`): un valor incorrecto la detiene con un mensaje claro.
 
@@ -210,6 +211,8 @@ src/
 ├── app/                   # rutas (App Router)
 │   ├── globals.css        # Tailwind y tokens de diseño (colores con light-dark())
 │   ├── globals.test.ts    # revisa el contraste WCAG de cada par de colores, en los dos temas
+│   ├── robots.ts          # /robots.txt: los buscadores no entran a la API ni a las áreas privadas
+│   ├── sitemap.ts         # /sitemap.xml: las páginas públicas en los dos idiomas, con hreflang
 │   └── [lang]/            # todas las páginas, bajo /es o /en
 │       ├── admin/         # la administración: las cuentas de la clínica (users/), sus servicios (services/), sus médicos (doctors/) y el registro de accesos (audit/), solo administración
 │       ├── appointments/  # mis citas, agendar (new/), una cita ([id]/) y un nuevo horario para ella ([id]/reschedule/), solo pacientes
@@ -406,5 +409,5 @@ Están escritas en inglés, como el código.
 9. ~~Área del médico: agenda, horario y días libres, asistencia~~ ✅
 10. ~~Expediente clínico: antecedentes, notas clínicas, archivos~~ ✅
 11. ~~Chat en tiempo real: el de los pacientes, la bandeja de recepción y Socket.IO~~ ✅
-12. Administración: usuarios, servicios, médicos y registro de auditoría
+12. ~~Administración: usuarios, servicios, médicos y registro de auditoría~~ ✅
 13. Despliegue

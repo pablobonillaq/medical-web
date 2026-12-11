@@ -5,6 +5,11 @@ const envSchema = z.object({
   API_URL: z
     .url({ protocol: /^https?$/, error: 'API_URL must be an http or https URL' })
     .default('http://localhost:3000'),
+  // Where visitors open the app, without a trailing path: the address of the sitemap, robots.txt
+  // and the absolute links of the metadata. In production, the public https address
+  SITE_URL: z
+    .url({ protocol: /^https?$/, error: 'SITE_URL must be an http or https URL' })
+    .default('http://localhost:3001'),
 })
 
 // Throws with every problem listed, so a wrong value stops the app before it serves anything
